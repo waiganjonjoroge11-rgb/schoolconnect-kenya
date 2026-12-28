@@ -1,6 +1,6 @@
 /* SchoolConnect Supabase-only authentication build v4 */
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
-import { initStudentFees } from "./src/student-fees.js?v=20261228-student-photo-30mb-v1";
+import { initStudentFees } from "./src/student-fees.js?v=20261228-class-grade-registration-20261228-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
