@@ -52,7 +52,7 @@ export function initStudentFees({db,getProfile}) {
   const btn=$("saveStudentBtn"),msg=$("studentFormMessage"),edit=$("studentEditId").value;
   const admission=$("studentAdmission").value.trim(),name=$("studentName").value.trim(),file=$("studentPhoto").files?.[0];
   if(!admission||!name){msg.textContent="Admission number and student name are required.";return;}
-  if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024)){msg.textContent="Use a JPG, PNG or WEBP photo up to 10 MB.";return;}
+  if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>30*1024*1024)){msg.textContent="Use a JPG, PNG or WEBP photo up to 30 MB.";return;}
   if(!edit&&![$("parentEmail1").value,$("parentEmail2").value].some(x=>x.trim())){msg.textContent="Enter at least one parent or guardian email so the student can be linked.";return;}
   btn.disabled=true;msg.textContent="Saving student…";
   try{
@@ -92,8 +92,8 @@ export function initStudentFees({db,getProfile}) {
   const file=$("studentPhoto").files?.[0];
   clearPhotoPreview();
   if(!file){setPhotoPreview("","");return;}
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>10*1024*1024){
-   $("studentFormMessage").textContent="Choose a JPG, PNG or WEBP image up to 10 MB.";
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>30*1024*1024){
+   $("studentFormMessage").textContent="Choose a JPG, PNG or WEBP image up to 30 MB.";
    $("studentPhoto").value="";setPhotoPreview("","");return;
   }
   photoPreviewUrl=URL.createObjectURL(file);setPhotoPreview(photoPreviewUrl,"New photo selected — it will be saved with this student.");
