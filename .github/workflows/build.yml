@@ -1,6 +1,7 @@
 name: Build SchoolConnect Kenya
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -23,3 +24,10 @@ jobs:
         run: npm install
       - name: Build application
         run: npm run build
+      - name: Upload production build
+        uses: actions/upload-artifact@v4
+        with:
+          name: schoolconnect-kenya-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
