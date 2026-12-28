@@ -217,9 +217,14 @@
               <form id="teacherAssessmentForm" class="school-form"><p class="eyebrow">ACADEMIC PERFORMANCE</p><h3>Enter assessment result</h3>
                 <label for="teacherAssessmentStudent">Student *</label><select id="teacherAssessmentStudent" required></select>
                 <label for="teacherAssessmentSubject">Subject</label><select id="teacherAssessmentSubject"><option value="">General assessment</option></select>
-                <label for="teacherAssessmentName">Assessment name *</label><input id="teacherAssessmentName" required maxlength="120" placeholder="e.g. Term 1 Mathematics">
-                <div class="school-form-grid"><div><label for="teacherAssessmentScore">Score *</label><input id="teacherAssessmentScore" type="number" min="0" step="0.01" required></div><div><label for="teacherAssessmentMax">Out of *</label><input id="teacherAssessmentMax" type="number" min="0.01" step="0.01" required></div></div>
-                <label for="teacherAssessmentDate">Assessment date *</label><input id="teacherAssessmentDate" type="date" required>
+                <div class="school-form-actions"><strong>Assessments</strong><button id="addTeacherAssessmentRow" class="btn btn-quiet" type="button">+ Add another assessment</button></div>
+                <div id="teacherAssessmentRows">
+                  <div class="teacher-assessment-row">
+                    <label>Assessment name *</label><input class="teacher-assessment-name" required maxlength="120" placeholder="e.g. Term 1 Mathematics">
+                    <div class="school-form-grid"><div><label>Score *</label><input class="teacher-assessment-score" type="number" min="0" step="0.01" required></div><div><label>Out of *</label><input class="teacher-assessment-max" type="number" min="0.01" step="0.01" required></div></div>
+                    <label>Assessment date *</label><input class="teacher-assessment-date" type="date" required>
+                  </div>
+                </div>
                 <div class="school-form-actions"><button id="teacherAssessmentBtn" class="btn btn-primary" type="submit">Save result</button><span id="teacherAssessmentMessage" class="form-message" role="status"></span></div>
               </form>
             </div>
