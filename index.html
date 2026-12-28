@@ -9,7 +9,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="./app.js"></script>
+  <script defer src="./app.js?v=20261228-authfix2"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -35,7 +35,7 @@
           <p id="loginMessage" class="form-message" role="status"></p>
           <p class="security-note">Your access is controlled by your school role and secure database permissions.</p>
           <p id="firebaseStatus" class="security-note" aria-live="polite">Preparing Firebase services…</p>
-          <p class="auth-switch">New to SchoolConnect? <button id="showSignupBtn" class="text-link" type="button">Create your first account</button></p>
+          <p class="auth-switch">New to SchoolConnect? <button id="showSignupBtn" class="text-link" type="button" onclick="showAuthView(&quot;signupView&quot;)">Create your first account</button></p>
         </form>
       </section>
       <section id="signupView" class="auth-layout hidden">
@@ -46,7 +46,7 @@
           <label for="signupEmail">Email address</label><input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
           <label for="signupPassword">Create password</label><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
           <label for="signupPasswordConfirm">Confirm password</label><input id="signupPasswordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Enter password again" required>
-          <button class="btn btn-primary full" type="submit">Create account →</button>
+          <button class="btn btn-primary full" type="submit" onclick="signUp(event)">Create account →</button>
           <p id="signupMessage" class="form-message" role="status"></p>
           <p class="auth-switch">Already registered? <button id="backToLoginBtn" class="text-link" type="button">Back to sign in</button></p>
         </form>
