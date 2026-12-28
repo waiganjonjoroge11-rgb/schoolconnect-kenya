@@ -8,7 +8,7 @@
   <title>SchoolConnect Kenya</title>
   <!-- Supabase-only authentication cache refresh: 2026-12-28-auth-v7 -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261228-teacher-school-created-login-v2">
+  <link rel="stylesheet" href="./styles.css?v=20261228-teachers-dashboard-v3">
   <script>
     // One-time cleanup of any stale SchoolConnect PWA/browser caches from earlier auth builds.
     (async function clearOldSchoolConnectCaches(){
@@ -105,7 +105,7 @@
           <button class="tab active" data-panel="overview">Overview</button>
           <button id="schoolsTab" class="tab hidden" data-panel="schools">Schools</button>
           <button id="studentsTab" class="tab hidden" data-panel="students">Students</button>
-          <button id="teacherTab" class="tab hidden" data-panel="teachers">Teachers</button>
+          <button id="teacherTab" class="tab hidden" data-panel="teachers">Teachers Dashboard</button>
           <button id="feesTab" class="tab hidden" data-panel="fees">School fees</button>
           <button class="tab" data-panel="announcements">Announcements</button>
           <button class="tab" data-panel="messages">Messages</button>
@@ -202,7 +202,7 @@
           </div>
 
           <section id="teacherDashboard" class="teacher-dashboard hidden">
-            <div class="panel-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h3>My classroom dashboard</h3></div></div>
+            <div class="panel-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h2>Teachers Dashboard</h2></div></div>
             <p id="teacherDashboardMessage" class="muted" role="status">Your classroom overview will appear here.</p>
             <div id="teacherDashboardStats" class="teacher-stats"></div>
             <h3 class="teacher-section-title">My assigned learners</h3><div id="teacherLearnerCards" class="teacher-learners"></div>
