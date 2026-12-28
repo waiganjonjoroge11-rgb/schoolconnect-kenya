@@ -10,6 +10,8 @@ export function initStudentFees({db,getProfile}) {
  $("studentRefreshBtn")?.addEventListener("click",loadStudents);
  $("studentsContent")?.addEventListener("click",editStudent);
  $("feeInvoiceForm")?.addEventListener("submit",createInvoice);
+ $("generateInvoiceTextBtn")?.addEventListener("click",generateInvoiceText);
+ $("feesContent")?.addEventListener("click",editInvoiceText);
  $("feePaymentForm")?.addEventListener("submit",recordPayment);
  $("parentPaymentForm")?.addEventListener("submit",submitParentPayment);
 
@@ -148,7 +150,7 @@ export function initStudentFees({db,getProfile}) {
   const p=getProfile();if(!p)return;if(p.role==="parent")return loadParentFees();
   if(p.role==="super_admin"&&!p.school_id){$("feesContent").innerHTML='<p class="empty">Choose a school from the Schools directory to view fees and balances.</p>';return;}
   const host=$("feesContent");if(!host)return;host.innerHTML='<p class="empty">Loading fee statements…</p>';
-  let q=db.from("fee_invoices").select("id,school_id,invoice_number,term,academic_year,amount_due,due_date,student_id").order("created_at",{ascending:false}).limit(300);if(p.school_id)q=q.eq("school_id",p.school_id);
+  let q=db.from("fee_invoices").select("id,school_id,invoice_number,term,academic_year,amount_due,due_date,student_id,description").order("created_at",{ascending:false}).limit(300);if(p.school_id)q=q.eq("school_id",p.school_id);
   const {data,error}=await q;if(error){host.innerHTML='<p class="empty">Could not load invoices: '+esc(error.message)+'</p>';return;}invoices=data||[];
   const ids=[...new Set(invoices.map(i=>i.student_id))];let paid={};
   if(ids.length){const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");(ps||[]).forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});}
@@ -156,6 +158,50 @@ export function initStudentFees({db,getProfile}) {
   host.innerHTML=invoices.length?'<table><thead><tr><th>Invoice</th><th>Student</th><th>Term/year</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+
    invoices.map(i=>{const v=Number(paid[i.id]||0);return '<tr><td>'+esc(i.invoice_number)+'</td><td>'+esc(smap[i.student_id]?.full_name||i.student_id)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been created yet.</p>';
   $("paymentInvoice").innerHTML='<option value="">Choose invoice</option>'+invoices.map(i=>'<option value="'+i.id+'">'+esc(i.invoice_number)+' · '+kes(i.amount_due)+'</option>').join("");
+ }
+ function generateInvoiceText(){
+  const sid=$("invoiceStudent").value,student=students.find(s=>s.id===sid);
+  if(!student){$("feeInvoiceMessage").textContent="Choose a student first.";return;}
+  const className=classes.find(c=>c.id===student.class_id)?.name||"Not specified";
+  const number=$("invoiceNumber").value.trim()||"SC-"+Date.now();
+  const term=$("invoiceTerm").value.trim()||"Term";
+  const year=$("invoiceYear").value||new Date().getFullYear();
+  const amount=Number($("invoiceAmount").value||0);
+  const due=$("invoiceDueDate").value||"As advised by the school";
+  $("invoiceDescription").value=[
+   "SCHOOL FEE INVOICE",
+   "Invoice number: "+number,
+   "Student name: "+student.full_name,
+   "Admission number: "+student.admission_no,
+   "Class / grade: "+className,
+   "Academic term: "+term,
+   "Academic year: "+year,
+   "",
+   "FEES DETAILS",
+   "School fees and charges: KSh "+amount.toLocaleString("en-KE"),
+   "TOTAL AMOUNT DUE: KSh "+amount.toLocaleString("en-KE"),
+   "Payment due date: "+due,
+   "",
+   "PAYMENT INFORMATION",
+   "Please use the school's approved payment method and include the student's admission number as the payment reference.",
+   "",
+   "Thank you.",
+   "This invoice was issued by the school. Contact the school office if you need clarification."
+  ].join("\\n");
+  $("invoiceNumber").value=number;
+  $("feeInvoiceMessage").textContent="Editable invoice text generated. Review or change the wording before creating the invoice.";
+ }
+ async function editInvoiceText(e){
+  const b=e.target.closest("[data-invoice-edit]");
+  if(!b)return;
+  const inv=invoices.find(x=>x.id===b.dataset.invoiceEdit);
+  if(!inv)return;
+  const updated=window.prompt("Edit the complete invoice text below:",inv.description||"");
+  if(updated===null)return;
+  const {error}=await db.from("fee_invoices").update({description:updated}).eq("id",inv.id).eq("school_id",getProfile().school_id);
+  if(error){window.alert("Could not save invoice text: "+error.message);return;}
+  inv.description=updated;
+  window.alert("Invoice text updated.");
  }
  async function createInvoice(e){
   e.preventDefault();const p=getProfile(),btn=$("createInvoiceBtn");if(!p?.school_id)return;btn.disabled=true;
