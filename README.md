@@ -1,23 +1,47 @@
-# schoolconnect-kenya
+# SchoolConnect Kenya
 
-## SchoolConnect Kenya application
+Responsive school communication and management application for Kenya.
 
-This repository is independent from Student Movement Tracker.
+## Current architecture
 
-### Supabase connection
-- Project ref: `zbgefxsshxcaqnemijfq`
-- URL: `https://zbgefxsshxcaqnemijfq.supabase.co`
-- Frontend uses the publishable API key only. Never commit a service-role key.
-- Row Level Security is enabled on all application tables.
+- Existing sign-in, role-aware dashboard and school data queries use Supabase.
+- Firebase SDK is initialized separately in `src/firebase.js` for planned Firebase services.
+- Firebase initialization does not migrate Supabase users or replace the existing sign-in flow.
+- Never commit Firebase Admin credentials, service-role keys, or other private secrets.
 
-### Starter interface
-Responsive sign-in and role-aware dashboard shell for `super_admin`, `school_admin`, `teacher`, `parent` and `bursar`. The initial dashboard reads profile, school, students, fee invoices, announcements and direct messages, subject to database permissions.
+## Firebase project
 
-### Authentication and security
-Supabase Auth is used at this stage because `public.profiles.id` references `auth.users`. Do not permit client-side role changes or self-promotion. New users and privileged roles must be provisioned by a trusted server-side process. Firebase Hosting and Firebase Cloud Messaging remain to be connected after a separate Firebase project is configured.
+The browser Firebase configuration is in `src/firebase.js`. Firebase web config values identify the project; access must still be protected by Firebase Authentication and Firestore Security Rules.
 
-### Run
-Serve the repository as a static site, or enable GitHub Pages. Sign-in requires an active row in `public.profiles`.
+Configured SDK modules:
+- Firebase Authentication client
+- Cloud Firestore client
+- Analytics when supported
+- Messaging capability detection
 
-### Remaining implementation
-Secure account provisioning, private student-photo storage, full class/subject/teacher/student management, invoice and payment verification workflows, automatic reminders, messaging, emergency alerts, calendar and Firebase push notifications.
+Push notifications are not fully configured yet. They require a web push VAPID key, a Firebase messaging service worker, notification permission, and appropriate security/rules setup.
+
+## Existing Supabase backend
+
+The current app uses Supabase project `zbgefxsshxcaqnemijfq`. Existing users and the `profiles` table remain the source for login and role checks. Do not change this until a deliberate migration plan is completed.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Create a production build:
+
+```bash
+npm run build
+```
+
+## Important remaining work
+
+1. Decide whether Supabase remains the primary database or whether data will be migrated to Firestore.
+2. Configure Firebase Authentication providers only if/when migrating accounts.
+3. Add Firestore security rules and test role-based access before writing school data.
+4. Configure FCM VAPID key and service worker before enabling push notifications.
+5. Complete secure provisioning, student-photo storage, school administration, fee workflows, messaging, alerts and calendar.
