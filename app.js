@@ -3,6 +3,7 @@ import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supaba
 import { initStudentFees } from "./src/student-fees.js?v=20261228-editable-text-invoices-20261228-v1";
 import { initTeacherManagement } from "./src/teacher-management.js?v=20261228-teachers-dashboard-v4";
 import { initParentDashboard } from "./src/parent-dashboard.js?v=20261228-parent-invoices-v3";
+import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -13,6 +14,7 @@ let activeSchoolContext = null;
 let studentFees = null;
 let teacherManagement = null;
 let parentDashboard = null;
+let parentAccountManagement = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -25,6 +27,10 @@ $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
   showPanel(btn.dataset.panel);
+  if (btn.dataset.panel === "parent-accounts") {
+    parentAccountManagement ||= initParentAccountManagement({ db, getProfile: getWorkspaceProfile });
+    await parentAccountManagement.load();
+  }
   if (["students","fees"].includes(btn.dataset.panel)) {
     studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
     await studentFees.load();
@@ -132,7 +138,8 @@ async function saveNewPassword(event) {
   try {
     const { error } = await authClient.auth.updateUser({ password });
     if (error) throw error;
-    $("recoveryMessage").textContent = "Your password has been updated. You can now sign in.";
+    if (new URLSearchParams(window.location.search).get("auth") === "invite") await authClient.auth.signOut();
+    $("recoveryMessage").textContent = "Your password has been set. You can now sign in using the email address your school invited.";
     $("recoveryForm").reset(); window.history.replaceState({}, document.title, window.location.pathname);
     setTimeout(() => showAuthView("loginView"), 1200);
   } catch (error) { $("recoveryMessage").textContent = error?.message || "Password reset failed. Request a new link."; }
@@ -182,6 +189,7 @@ async function loadWorkspace() {
   $("dashboardView").classList.remove("hidden");
   $("signOutBtn").classList.remove("hidden");
   $("schoolsTab")?.classList.toggle("hidden", profile.role !== "super_admin");
+  $("parentAccountsTab")?.classList.toggle("hidden", !(profile.role === "school_admin" || (profile.role === "super_admin" && !!activeSchoolContext)));
   $("userName").textContent = profile.full_name || user.email;
   $("userRole").textContent = profile.role.replaceAll("_", " ");
   $("userInitials").textContent = initials(profile.full_name || user.email);
@@ -251,6 +259,7 @@ function updateSchoolContextUI() {
   $("studentsTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
   $("feesTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
   $("teacherTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || currentProfile?.role === "teacher" || (currentProfile?.role === "super_admin" && enabled)));
+  $("parentAccountsTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || (currentProfile?.role === "super_admin" && enabled)));
 }
 async function enterSchoolManagement(school) {
   if (currentProfile?.role !== "super_admin" || !school?.id) return;
@@ -413,12 +422,20 @@ authClient.auth.onAuthStateChange((event, session) => {
     showAuthView("recoveryView");
     return;
   }
+  if (session?.user && new URLSearchParams(window.location.search).get("auth") === "invite") {
+    showAuthView("recoveryView");
+    $("recoveryMessage").textContent = "Your school has invited you to SchoolConnect. Set your password below to activate your parent account.";
+    return;
+  }
   if (session?.user && event !== "SIGNED_OUT") setTimeout(() => loadWorkspace().catch(error => {
     $("loginMessage").textContent = error?.message || "Could not open your workspace.";
   }), 0);
 });
 const resetParams = new URLSearchParams(window.location.search);
-if (resetParams.get("auth") === "recovery") showAuthView("recoveryView");
+if (resetParams.get("auth") === "recovery" || resetParams.get("auth") === "invite") {
+  showAuthView("recoveryView");
+  if (resetParams.get("auth") === "invite") $("recoveryMessage").textContent = "Your school has invited you to SchoolConnect. Set your password below to activate your parent account.";
+}
 
 
 // Account diagnostics: read-only checks; never creates a test user.
