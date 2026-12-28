@@ -3,8 +3,9 @@ import { auth as firebaseAuth } from "./src/firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, verifyPasswordResetCode, updateProfile, sendEmailVerification, signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
 const SUPABASE_URL = "https://zbgefxsshxcaqnemijfq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV";
+const authClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  accessToken: async () => firebaseAuth.currentUser ? await firebaseAuth.currentUser.getIdToken() : (await db.auth.getSession()).data.session?.access_token || null
+  accessToken: async () => firebaseAuth.currentUser ? await firebaseAuth.currentUser.getIdToken() : (await authClient.auth.getSession()).data.session?.access_token || null
 });
 const $ = (id) => document.getElementById(id);
 
@@ -31,7 +32,7 @@ async function signIn(event) {
   try {
     try { await signInWithEmailAndPassword(firebaseAuth, email, password); }
     catch (firebaseError) {
-      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
       if (error) throw new Error(firebaseError.message + " / Supabase sign-in: " + error.message);
       if (data.session) await loadWorkspace();
     }
