@@ -4,7 +4,12 @@
 */
 const SUPABASE_URL = "https://zbgefxsshxcaqnemijfq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let db = null;
+try {
+  if (window.supabase?.createClient) db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+} catch (error) {
+  console.error("Supabase initialization failed:", error);
+}
 const $ = (id) => document.getElementById(id);
 let currentProfile = null;
 let currentSchool = null;
@@ -22,6 +27,7 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", (
 
 async function signIn(event) {
   event.preventDefault();
+  if (!db) { $("loginMessage").textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
   const button = $("loginForm").querySelector("button");
   button.disabled = true;
   $("loginMessage").textContent = "Signing in…";
@@ -56,6 +62,7 @@ async function signUp(event) {
   const message = $("signupMessage");
   const button = form?.querySelector('button[type="submit"]');
   try {
+    if (!db) { message.textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
     const name = $("signupName").value.trim();
     const email = $("signupEmail").value.trim().toLowerCase();
     const password = $("signupPassword").value;
@@ -90,6 +97,7 @@ async function signUp(event) {
 }
 
 async function sendPasswordReset() {
+  if (!db) { $("loginMessage").textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
   const email = $("email").value.trim();
   if (!email) { $("loginMessage").textContent = "Enter your email address first, then tap Forgot password."; return; }
   $("loginMessage").textContent = "Sending password setup link…";
@@ -99,6 +107,7 @@ async function sendPasswordReset() {
 
 async function saveNewPassword(event) {
   event.preventDefault();
+  if (!db) { $("recoveryMessage").textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
   const password = $("newPassword").value;
   const confirm = $("newPasswordConfirm").value;
   if (password.length < 8) { $("recoveryMessage").textContent = "Use a password with at least 8 characters."; return; }
@@ -216,8 +225,13 @@ async function loadMessages() {
 function table(headers,rows){if(!rows.length)return empty("No records found.");return `<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-db.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_IN") loadWorkspace();
-  if (event === "PASSWORD_RECOVERY") showAuthView("recoveryView");
-});
-(async()=>{const {data:{session}}=await db.auth.getSession();if(session)await loadWorkspace();})();
+if (db) {
+  db.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_IN") loadWorkspace();
+    if (event === "PASSWORD_RECOVERY") showAuthView("recoveryView");
+  });
+  (async()=>{const {data:{session}}=await db.auth.getSession();if(session)await loadWorkspace();})();
+} else {
+  const status = $("firebaseStatus");
+  if (status) status.textContent = "Account service unavailable. Refresh the page or check your internet connection.";
+}
