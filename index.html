@@ -8,7 +8,7 @@
   <title>SchoolConnect Kenya</title>
   <!-- Supabase-only authentication cache refresh: 2026-12-28-auth-v7 -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261228-teacher-dashboard-v1">
+  <link rel="stylesheet" href="./styles.css?v=20261228-teacher-school-created-login-v2">
   <script>
     // One-time cleanup of any stale SchoolConnect PWA/browser caches from earlier auth builds.
     (async function clearOldSchoolConnectCaches(){
@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261228-teacher-dashboard-v1"></script>
+  <script type="module" src="./app.js?v=20261228-teacher-school-created-login-v2"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -177,10 +177,11 @@
             <form id="teacherRegisterForm" class="school-form">
               <p class="eyebrow">TEACHER REGISTRATION</p>
               <h3>Register a teacher</h3>
-              <p class="muted form-help">Register the teacher’s name and email. After they create an account using this email, the school must approve them before they can access the teacher dashboard.</p>
+              <p class="muted form-help">The school creates the teacher’s login. Give the teacher the email address and password entered here. They can sign in directly; the school must approve them before they can access the teacher dashboard.</p>
               <div class="school-form-grid">
                 <div><label for="teacherFullName">Teacher full name *</label><input id="teacherFullName" required maxlength="180" placeholder="Teacher full name"></div>
-                <div><label for="teacherEmail">Teacher email address *</label><input id="teacherEmail" type="email" required maxlength="180" placeholder="teacher@school.ac.ke"></div>
+                <div><label for="teacherEmail">Teacher login email address *</label><input id="teacherEmail" type="email" required maxlength="180" placeholder="teacher@school.ac.ke"></div>
+                <div><label for="teacherPassword">Initial teacher password *</label><input id="teacherPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="At least 8 characters"><p class="muted form-help">Give this password securely to the teacher. When editing an existing teacher, leave blank to keep the current password.</p></div>
                 <div><label for="teacherPhone">Phone number</label><input id="teacherPhone" type="tel" maxlength="40" placeholder="+254…"></div>
                 <div><label for="teacherPhoto">Teacher passport photo (optional · JPG, PNG or WEBP · max 10 MB)</label><input id="teacherPhoto" type="file" accept="image/jpeg,image/png,image/webp"><p class="muted form-help">Take a clear photo or choose one from your phone. You can update it when registering the teacher again.</p><div id="teacherPhotoPreview" class="student-photo-preview hidden"><img id="teacherPhotoPreviewImage" alt="Teacher photo preview"><span id="teacherPhotoPreviewNote">Photo preview</span></div></div>
               </div>
