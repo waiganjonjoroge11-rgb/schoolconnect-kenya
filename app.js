@@ -107,9 +107,23 @@ async function signOut() {
 async function loadWorkspace() {
   const user = firebaseAuth.currentUser;
   if (!user) return;
-  const { data: profile, error } = await db.from("profiles")
+  let { data: profile, error } = await db.from("profiles")
     .select("id,school_id,role,full_name,phone,avatar_url,active")
     .eq("firebase_uid", user.uid).maybeSingle();
+  if (!error && !profile) {
+    const provision = await db.rpc("schoolconnect_ensure_firebase_profile", {
+      p_full_name: user.displayName || ""
+    });
+    if (!provision.error) {
+      const retry = await db.from("profiles")
+        .select("id,school_id,role,full_name,phone,avatar_url,active")
+        .eq("firebase_uid", user.uid).maybeSingle();
+      profile = retry.data;
+      error = retry.error;
+    } else {
+      error = provision.error;
+    }
+  }
   if (error || !profile || !profile.active) {
     await firebaseSignOut(firebaseAuth);
     $("loginMessage").textContent = error?.message || "Your account profile is not active. Contact your school administrator.";
