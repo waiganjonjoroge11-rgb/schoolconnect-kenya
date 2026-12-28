@@ -1,11 +1,13 @@
 /* SchoolConnect Supabase-only authentication build v4 */
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
+import { initStudentFees } from "./src/student-fees.js?v=20261228-student-fees-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
 
 let currentProfile = null;
 let currentSchool = null;
+let studentFees = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -195,7 +197,9 @@ async function refreshDashboard() {
       setStat("students",s.count ?? "—");setStat("teachers",t.count ?? "—");setStat("invoices",i.count ?? "—");setStat("updates",a.count ?? "—");
     } else { ["students","teachers","invoices","updates"].forEach(k=>setStat(k,"—")); }
   }
-  await Promise.all([loadAnnouncements(), loadStudents(), loadFees(), loadMessages()]);
+  await Promise.all([loadAnnouncements(), loadMessages()]);
+  studentFees ||= initStudentFees({ db, getProfile: () => currentProfile });
+  await studentFees.load();
 }
 function setStat(id,value){const el=$("stat-"+id);if(el)el.textContent=value;}
 
