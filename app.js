@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
+import { authClient } from "./src/supabase-auth.js";
 import { auth as firebaseAuth } from "./src/firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, verifyPasswordResetCode, updateProfile, sendEmailVerification, signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
 const SUPABASE_URL = "https://zbgefxsshxcaqnemijfq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV";
-const authClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   accessToken: async () => firebaseAuth.currentUser ? await firebaseAuth.currentUser.getIdToken() : (await authClient.auth.getSession()).data.session?.access_token || null
 });
