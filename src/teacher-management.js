@@ -67,7 +67,7 @@ export function initTeacherManagement({ db, getProfile }) {
     const password = $("teacherPassword").value;
     const file = $("teacherPhoto")?.files?.[0] || null;
     const creatingLogin = !editingTeacherId;
-    if (!full_name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!full_name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       msg.textContent = "Enter the teacher’s full name and a valid email address.";
       return;
     }
