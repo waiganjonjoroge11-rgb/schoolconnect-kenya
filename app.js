@@ -38,32 +38,54 @@ async function signIn(event) {
 }
 
 function showAuthView(viewId) {
-  ["loginView","signupView","recoveryView"].forEach(id => $(id).classList.toggle("hidden", id !== viewId));
+  ["loginView","signupView","recoveryView"].forEach(id => {
+    const view = $(id);
+    if (view) view.classList.toggle("hidden", id !== viewId);
+  });
+  if (viewId === "signupView") {
+    const message = $("signupMessage");
+    if (message) message.textContent = "";
+    $("signupName")?.focus();
+  }
 }
+window.showAuthView = showAuthView;
 
 async function signUp(event) {
-  event.preventDefault();
-  const name = $("signupName").value.trim();
-  const email = $("signupEmail").value.trim();
-  const password = $("signupPassword").value;
-  const confirm = $("signupPasswordConfirm").value;
-  const button = $("signupForm").querySelector("button[type=submit]");
-  if (password.length < 8) { $("signupMessage").textContent = "Use a password with at least 8 characters."; return; }
-  if (password !== confirm) { $("signupMessage").textContent = "The passwords do not match."; return; }
-  button.disabled = true;
-  $("signupMessage").textContent = "Creating your secure account…";
-  const { data, error } = await db.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: name }, emailRedirectTo: window.location.origin }
-  });
-  button.disabled = false;
-  if (error) { $("signupMessage").textContent = error.message; return; }
-  if (data.session) {
-    $("signupMessage").textContent = "Account created. Opening your workspace…";
-    await loadWorkspace();
-  } else {
-    $("signupMessage").textContent = "Account created. Check your email and confirm your address, then return here to sign in. The first registered account becomes the platform administrator; later registrations need school approval.";
+  event?.preventDefault();
+  const form = $("signupForm");
+  const message = $("signupMessage");
+  const button = form?.querySelector('button[type="submit"]');
+  try {
+    const name = $("signupName").value.trim();
+    const email = $("signupEmail").value.trim().toLowerCase();
+    const password = $("signupPassword").value;
+    const confirm = $("signupPasswordConfirm").value;
+    if (!name || !email) { message.textContent = "Enter your full name and email address."; return; }
+    if (password.length < 8) { message.textContent = "Use a password with at least 8 characters."; return; }
+    if (password !== confirm) { message.textContent = "The passwords do not match."; return; }
+    if (button) button.disabled = true;
+    message.textContent = "Connecting securely…";
+    const { data, error } = await db.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: name }, emailRedirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) throw error;
+    if (data?.user) {
+      if (data.session) {
+        message.textContent = "Account created. Opening your workspace…";
+        await loadWorkspace();
+      } else {
+        message.textContent = "Account created. Check your email (including spam) and confirm your address, then sign in. If confirmation is enabled, you must confirm before entering. The first account becomes platform administrator; later accounts await approval.";
+      }
+    } else {
+      message.textContent = "Supabase did not return an account. Please try again.";
+    }
+  } catch (error) {
+    console.error("SchoolConnect signup failed:", error);
+    message.textContent = error?.message || "Account creation failed. Check your internet connection and try again.";
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
