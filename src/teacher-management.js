@@ -64,52 +64,61 @@ export function initTeacherManagement({ db, getProfile }) {
     const full_name = $("teacherFullName").value.trim();
     const email = $("teacherEmail").value.trim().toLowerCase();
     const phone = $("teacherPhone").value.trim();
+    const password = $("teacherPassword").value;
     const file = $("teacherPhoto")?.files?.[0] || null;
-    if (!full_name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const creatingLogin = !editingTeacherId;
+    if (!full_name || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
       msg.textContent = "Enter the teacher’s full name and a valid email address.";
+      return;
+    }
+    if (creatingLogin && password.length < 8) {
+      msg.textContent = "Set an initial teacher password of at least 8 characters. Give these credentials to the teacher.";
+      return;
+    }
+    if (password && (password.length < 8 || password.length > 72)) {
+      msg.textContent = "Teacher password must be between 8 and 72 characters.";
       return;
     }
     if (file && (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024)) {
       msg.textContent = "Choose a JPG, PNG or WEBP photo no larger than 10 MB.";
       return;
     }
-    btn.disabled = true; msg.textContent = "Registering teacher…";
+    btn.disabled = true; msg.textContent = creatingLogin ? "Creating teacher login and school registration…" : "Saving teacher changes…";
     let uploadedPath = null;
     try {
-      const { data: existing, error: findError } = editingInviteId
-        ? await db.from("teacher_invites").select("id,photo_url,accepted_teacher_id").eq("school_id", p.school_id).eq("id", editingInviteId).maybeSingle()
-        : await db.from("teacher_invites").select("id,photo_url,accepted_teacher_id").eq("school_id", p.school_id).ilike("email", email).maybeSingle();
-      if (findError) throw findError;
-      const inviteId = existing?.id || crypto.randomUUID();
-      let photo_url = existing?.photo_url || null;
+      let photo_url = null;
       if (file) {
         const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-        uploadedPath = p.school_id + "/" + inviteId + "/" + crypto.randomUUID() + "." + ext;
+        uploadedPath = p.school_id + "/" + (editingTeacherId || crypto.randomUUID()) + "/" + crypto.randomUUID() + "." + ext;
         const { error: uploadError } = await db.storage.from("teacher-photos").upload(uploadedPath, file, { upsert: false, contentType: file.type });
         if (uploadError) throw uploadError;
         photo_url = uploadedPath;
+      } else if (editingTeacherId) {
+        const currentInvite = invites.find(i => i.accepted_teacher_id === editingTeacherId);
+        photo_url = currentInvite?.photo_url || null;
       }
-      const row = { school_id: p.school_id, email, full_name, phone: phone || null, photo_url, created_by: p.id };
-      const result = existing
-        ? await db.from("teacher_invites").update(row).eq("id", existing.id)
-        : await db.from("teacher_invites").insert({ id: inviteId, ...row });
-      if (result.error) throw result.error;
-      if (editingTeacherId) {
-        const { error: profileError } = await db.from("profiles").update({ full_name, phone: phone || null }).eq("id", editingTeacherId).eq("school_id", p.school_id).eq("role", "teacher");
-        if (profileError) throw profileError;
-      }
-      if (uploadedPath && existing?.photo_url) await db.storage.from("teacher-photos").remove([existing.photo_url]);
+      const { data, error } = await db.functions.invoke("school-register-teacher", {
+        body: {
+          school_id: p.school_id, full_name, email, phone: phone || null,
+          password: password || undefined, teacher_id: editingTeacherId || undefined,
+          invite_id: editingInviteId || undefined, photo_url: photo_url || undefined
+        }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       clearTeacherPhotoPreview();
       $("teacherRegisterForm").reset();
       $("teacherEmail").readOnly = false;
       editingTeacherId = null;
       editingInviteId = null;
       $("teacherRegisterBtn").textContent = "Register teacher";
-      msg.textContent = "Teacher details saved. Teacher access remains subject to school approval.";
+      msg.textContent = creatingLogin
+        ? "Teacher account created. Give the teacher the saved email and password. School approval is still required before dashboard access."
+        : "Teacher details updated. Any new password is now active; school approval status is unchanged.";
       await load();
     } catch (error) {
       if (uploadedPath) await db.storage.from("teacher-photos").remove([uploadedPath]);
-      msg.textContent = error.message || "Could not register teacher.";
+      msg.textContent = error.message || "Could not save teacher registration.";
     } finally { btn.disabled = false; }
   }
 
@@ -182,7 +191,7 @@ export function initTeacherManagement({ db, getProfile }) {
     }).join("");
     const pending = invites.filter(i => !i.accepted_teacher_id).map(i => {
       const n = invites.indexOf(i), photo = allPhotos[n];
-      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(i.full_name) + '</b></td><td>' + esc(i.email) + '</td><td>' + esc(i.phone || "—") + '</td><td colspan="2">Awaiting teacher account signup</td><td><button class="btn btn-quiet" type="button" data-invite-edit="' + i.id + '">Edit</button></td></tr>';
+      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(i.full_name) + '</b></td><td>' + esc(i.email) + '</td><td>' + esc(i.phone || "—") + '</td><td colspan="2">School-created login · awaiting approval</td><td><button class="btn btn-quiet" type="button" data-invite-edit="' + i.id + '">Edit</button></td></tr>';
     }).join("");
     host.innerHTML = teacherRows || pending
       ? '<table><thead><tr><th>Photo</th><th>Teacher</th><th>Email</th><th>Phone</th><th>Approval status</th><th>Students linked</th><th>School action</th></tr></thead><tbody>' + teacherRows + pending + '</tbody></table>'
@@ -250,7 +259,7 @@ export function initTeacherManagement({ db, getProfile }) {
       $("teacherEmail").readOnly = false;
       $("teacherPhone").value = invite.phone || "";
       $("teacherRegisterBtn").textContent = "Save teacher changes";
-      $("teacherRegisterMessage").textContent = "Editing the teacher registration. They must sign up with the saved email and then receive school approval."; 
+      $("teacherRegisterMessage").textContent = "Editing the school-created teacher registration. The teacher signs in with the email and password issued by the school."; 
       $("teacherRegisterForm").scrollIntoView({behavior:"smooth",block:"start"});
       return;
     }
