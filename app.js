@@ -90,7 +90,7 @@ async function signUp(event) {
     }
   } catch (error) {
     console.error("SchoolConnect signup failed:", error);
-    message.textContent = error?.message || "Account creation failed. Check your internet connection and try again.";
+    message.textContent = "Account creation failed" + (error?.code ? " [" + error.code + "]" : "") + ": " + (error?.message || "Check your internet connection and try again.");
   } finally {
     if (button) button.disabled = false;
   }
@@ -235,3 +235,66 @@ if (db) {
   const status = $("firebaseStatus");
   if (status) status.textContent = "Account service unavailable. Refresh the page or check your internet connection.";
 }
+
+
+// Account diagnostics: read-only checks; never creates a test user.
+async function runAccountDiagnostics() {
+  const host = document.getElementById("accountDiagnostics");
+  const button = document.getElementById("runAccountDiagnosticsBtn");
+  if (!host) return;
+  host.hidden = false;
+  host.innerHTML = '<p class="muted">Checking account services…</p>';
+  if (button) button.disabled = true;
+  const checks = [];
+  const add = (label, ok, detail) => checks.push({label, ok, detail});
+  add("Supabase browser SDK", !!window.supabase?.createClient, window.supabase?.createClient ? "Loaded" : "CDN script did not load; check internet or content blocker.");
+  add("Supabase client", !!db, db ? "Client created" : "Client could not be created. Check the SDK and public project configuration.");
+  if (db) {
+    try {
+      const response = await fetch(SUPABASE_URL + "/auth/v1/health", {
+        headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+        cache: "no-store"
+      });
+      add("Supabase Auth server", response.ok, response.ok ? "Server responded successfully" : "HTTP " + response.status + " " + response.statusText);
+    } catch (error) {
+      add("Supabase Auth server", false, error?.message || "Network request failed");
+    }
+    try {
+      const { data, error } = await db.auth.getSession();
+      add("Authentication client", !error, error ? (error.message + (error.code ? " [" + error.code + "]" : "")) : (data?.session ? "A signed-in session exists" : "Client responds; no signed-in session"));
+    } catch (error) {
+      add("Authentication client", false, error?.message || "Could not read auth session");
+    }
+    try {
+      const { error } = await db.from("profiles").select("id").limit(1);
+      add("Profiles database table", !error, error ? (error.message + (error.code ? " [" + error.code + "]" : "")) : "Table exists and this request is permitted");
+    } catch (error) {
+      add("Profiles database table", false, error?.message || "Could not check profiles table");
+    }
+  }
+  add("Firebase account registration", false, "Important: the current Create account code uses Supabase Auth, not Firebase Auth. The Firebase SDK status message only confirms Firebase SDK initialization; it does not confirm that account registration works.");
+  const failed = checks.filter(x => !x.ok);
+  host.innerHTML = '<h3>Account diagnostic results</h3><p><b>' + (failed.length ? failed.length + " check(s) need attention" : "Service checks completed") + '</b></p>' +
+    checks.map(x => '<div class="diagnostic-row"><b>' + (x.ok ? '✓ ' : '✕ ') + esc(x.label) + '</b><p>' + esc(x.detail) + '</p></div>').join("") +
+    '<p class="muted">These checks do not create, delete or change any account. If the server checks pass but signup still fails, submit Create account once and the exact provider error will appear above this report.</p>';
+  if (button) button.disabled = false;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const signup = document.getElementById("signupForm");
+  if (signup && !document.getElementById("runAccountDiagnosticsBtn")) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = "runAccountDiagnosticsBtn";
+    button.className = "btn btn-outline full";
+    button.textContent = "Check why account creation fails";
+    button.addEventListener("click", runAccountDiagnostics);
+    const panel = document.createElement("div");
+    panel.id = "accountDiagnostics";
+    panel.className = "diagnostic-panel";
+    panel.hidden = true;
+    const message = document.getElementById("signupMessage");
+    if (message) message.insertAdjacentElement("afterend", button);
+    button.insertAdjacentElement("afterend", panel);
+  }
+});
