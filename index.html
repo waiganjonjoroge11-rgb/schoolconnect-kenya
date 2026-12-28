@@ -102,11 +102,30 @@
         <div id="statGrid" class="stat-grid"></div>
         <nav class="tabs" aria-label="Dashboard sections">
           <button class="tab active" data-panel="overview">Overview</button>
+          <button id="schoolsTab" class="tab hidden" data-panel="schools">Schools</button>
           <button class="tab" data-panel="students">Students</button>
           <button class="tab" data-panel="fees">School fees</button>
           <button class="tab" data-panel="announcements">Announcements</button>
           <button class="tab" data-panel="messages">Messages</button>
         </nav>
+        <section id="panel-schools" class="panel hidden">
+          <div class="panel-heading"><div><p class="eyebrow">PLATFORM ADMINISTRATION</p><h2>School management</h2></div></div>
+          <form id="schoolForm" class="school-form">
+            <input id="schoolEditId" type="hidden">
+            <div class="school-form-grid">
+              <div><label for="schoolName">School name *</label><input id="schoolName" required maxlength="160" placeholder="e.g. Green Valley Academy"></div>
+              <div><label for="schoolCode">School code *</label><input id="schoolCode" required maxlength="40" placeholder="e.g. GVA-001"></div>
+              <div><label for="schoolCounty">County</label><input id="schoolCounty" maxlength="100" placeholder="Kiambu"></div>
+              <div><label for="schoolTown">Town</label><input id="schoolTown" maxlength="100" placeholder="Ruaka"></div>
+              <div><label for="schoolPhone">Phone</label><input id="schoolPhone" type="tel" maxlength="40" placeholder="+254..."></div>
+              <div><label for="schoolEmail">Email</label><input id="schoolEmail" type="email" maxlength="180" placeholder="office@school.ac.ke"></div>
+              <div class="school-address"><label for="schoolAddress">Address</label><input id="schoolAddress" maxlength="240" placeholder="Street / location"></div>
+            </div>
+            <div class="school-form-actions"><button id="saveSchoolBtn" class="btn btn-primary" type="submit">Register school</button><button id="cancelSchoolEditBtn" class="btn btn-quiet hidden" type="button">Cancel edit</button><span id="schoolFormMessage" class="form-message" role="status"></span></div>
+          </form>
+          <div class="panel-heading school-list-heading"><div><p class="eyebrow">DIRECTORY</p><h2>Registered schools</h2></div><button id="refreshSchoolsBtn" class="btn btn-quiet" type="button">Refresh</button></div>
+          <div id="schoolsContent" class="table-wrap"><p class="empty">Loading schools…</p></div>
+        </section>
         <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
         <section id="panel-students" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Students</h2></div></div><div id="studentsContent" class="table-wrap"><p class="empty">Student records will appear here according to your permissions.</p></div></section>
         <section id="panel-fees" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">ACCOUNTS</p><h2>Fee statements</h2></div></div><div id="feesContent" class="table-wrap"><p class="empty">Fee records will appear here according to your permissions.</p></div></section>
