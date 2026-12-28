@@ -27,17 +27,18 @@ async function signIn(event) {
   event.preventDefault();
   const button = $("loginForm").querySelector("button");
   button.disabled = true;
-  $("loginMessage").textContent = "Signing in securely…";
+  $("loginMessage").textContent = "Signing in securely with Supabase…";
   const email = $("email").value.trim().toLowerCase(), password = $("password").value;
   try {
-    try { await signInWithEmailAndPassword(firebaseAuth, email, password); }
-    catch (firebaseError) {
-      const { data, error } = await authClient.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(firebaseError.message + " / Supabase sign-in: " + error.message);
-      if (data.session) await loadWorkspace();
-    }
-  } catch (error) { $("loginMessage").textContent = error?.message || "Unable to sign in."; }
-  finally { button.disabled = false; }
+    // SchoolConnect account authentication is handled by Supabase Auth.
+    if (firebaseAuth.currentUser) await firebaseSignOut(firebaseAuth);
+    const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (data.session) await loadWorkspace();
+    else throw new Error("Supabase did not return an active session. Please try again.");
+  } catch (error) {
+    $("loginMessage").textContent = error?.message || "Unable to sign in with Supabase.";
+  } finally { button.disabled = false; }
 }
 
 function showAuthView(viewId) {
@@ -68,6 +69,8 @@ async function signUp(event) {
   if (button) button.disabled = true;
   message.textContent = "Creating your secure SchoolConnect account…";
   try {
+    // Ensure a legacy Firebase session cannot override the Supabase account.
+    if (firebaseAuth.currentUser) await firebaseSignOut(firebaseAuth);
     const { data, error } = await authClient.auth.signUp({
       email, password,
       options: { data: { full_name: name }, emailRedirectTo: window.location.origin + window.location.pathname }
@@ -224,14 +227,7 @@ async function loadMessages() {
 function table(headers,rows){if(!rows.length)return empty("No records found.");return `<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-onAuthStateChanged(firebaseAuth, async (user) => {
-  if (user) await loadWorkspace();
-  else if (!(await authClient.auth.getSession()).data.session) {
-    currentProfile = null; currentSchool = null;
-    $("dashboardView").classList.add("hidden"); $("signOutBtn").classList.add("hidden");
-    $("loginView").classList.remove("hidden");
-  }
-});
+// Supabase Auth is the sole login/signup authority; no Firebase auth-state listener.
 authClient.auth.onAuthStateChange((_event, session) => {
   if (session?.user && !firebaseAuth.currentUser) setTimeout(() => loadWorkspace().catch(error => {
     $("loginMessage").textContent = error?.message || "Could not open your workspace.";
@@ -281,7 +277,7 @@ async function runAccountDiagnostics() {
       add("Profiles database table", false, error?.message || "Could not check profiles table");
     }
   }
-  add("Firebase account registration", true, "Create account and sign-in use Firebase Authentication.");
+  add("Account registration and sign-in", true, "Create account and sign-in use Supabase Auth.");
   const failed = checks.filter(x => !x.ok);
   host.innerHTML = '<h3>Account diagnostic results</h3><p><b>' + (failed.length ? failed.length + " check(s) need attention" : "Service checks completed") + '</b></p>' +
     checks.map(x => '<div class="diagnostic-row"><b>' + (x.ok ? '✓ ' : '✕ ') + esc(x.label) + '</b><p>' + esc(x.detail) + '</p></div>').join("") +
