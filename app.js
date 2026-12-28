@@ -61,7 +61,7 @@ async function signUp(event) {
     await updateProfile(credential.user, { displayName: name });
     let verificationNotice = "";
     try {
-      await sendEmailVerification(credential.user);
+      await sendEmailVerification(credential.user, { url: window.location.origin + window.location.pathname });
       verificationNotice = " A verification email has been sent; check your inbox and spam folder.";
     } catch (verificationError) {
       console.warn("Firebase verification email could not be sent:", verificationError);
@@ -114,6 +114,7 @@ async function signOut() {
 async function loadWorkspace() {
   const user = firebaseAuth.currentUser;
   if (!user) return;
+  await user.getIdToken(true);
   const provision = await db.rpc("schoolconnect_ensure_firebase_profile", {
     p_full_name: user.displayName || ""
   });
