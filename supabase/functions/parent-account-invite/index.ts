@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
   const input=await req.json().catch(()=>null);if(!input||typeof input!=="object")return reply(400,{error:"Invalid request body."});
   const schoolId=String(input.school_id||""),name=String(input.full_name||"").trim(),email=String(input.email||"").trim().toLowerCase(),password=String(input.password||""),relationship=String(input.relationship||"Parent").trim();
   const studentIds=[...new Set(Array.isArray(input.student_ids)?input.student_ids.map(String):[])];
-  if(!schoolId||!name||name.length>180||! /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||password.length>128||studentIds.length<1||studentIds.length>50)return reply(400,{error:"Enter the parent name, valid email, and select between 1 and 50 existing children."});
+  if(!schoolId||!name||name.length>180||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length>128||studentIds.length<1||studentIds.length>50)return reply(400,{error:"Enter the parent name, valid email, and select between 1 and 50 existing children."});
   if(manager.role==="school_admin"&&manager.school_id!==schoolId)return reply(403,{error:"You can only register parents for your own school."});
   if(manager.role==="super_admin"&&manager.school_id&&manager.school_id!==schoolId)return reply(403,{error:"You can only manage the school assigned to your account."});
   const {data:school,error:schoolErr}=await admin.from("schools").select("id").eq("id",schoolId).maybeSingle();if(schoolErr||!school)return reply(404,{error:"School not found."});
