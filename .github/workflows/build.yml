@@ -1,4 +1,4 @@
-name: Build SchoolConnect Kenya
+name: Build and Deploy SchoolConnect Kenya
 
 on:
   workflow_dispatch:
@@ -31,3 +31,18 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+      - name: Deploy to Firebase Hosting
+        if: ${{ github.event_name != 'pull_request' && env.FIREBASE_SERVICE_ACCOUNT != '' }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHOOLCONNECT_KENYA }}
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHOOLCONNECT_KENYA }}
+          projectId: schoolconnect-kenya
+          channelId: live
+      - name: Explain skipped deployment
+        if: ${{ github.event_name != 'pull_request' && env.FIREBASE_SERVICE_ACCOUNT == '' }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SCHOOLCONNECT_KENYA }}
+        run: echo "Firebase Hosting deployment skipped. Add FIREBASE_SERVICE_ACCOUNT_SCHOOLCONNECT_KENYA in GitHub repository Actions secrets to enable it."
