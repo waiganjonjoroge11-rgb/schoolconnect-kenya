@@ -1,0 +1,136 @@
+/* SchoolConnect Kenya
+   Supabase project: zbgefxsshxcaqnemijfq
+   Only a publishable/anon key belongs in this browser file. Never add service-role keys here.
+*/
+const SUPABASE_URL = "https://zbgefxsshxcaqnemijfq.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = (id) => document.getElementById(id);
+let currentProfile = null;
+let currentSchool = null;
+
+$("year").textContent = new Date().getFullYear();
+$("loginForm").addEventListener("submit", signIn);
+$("signOutBtn").addEventListener("click", signOut);
+document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showPanel(btn.dataset.panel)));
+
+async function signIn(event) {
+  event.preventDefault();
+  const button = $("loginForm").querySelector("button");
+  button.disabled = true;
+  $("loginMessage").textContent = "Signing in…";
+  const { error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+  button.disabled = false;
+  if (error) {
+    $("loginMessage").textContent = error.message;
+    return;
+  }
+  await loadWorkspace();
+}
+
+async function signOut() {
+  await db.auth.signOut();
+  currentProfile = null;
+  currentSchool = null;
+  $("dashboardView").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+  $("signOutBtn").classList.add("hidden");
+  $("loginForm").reset();
+  $("loginMessage").textContent = "";
+}
+
+async function loadWorkspace() {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return;
+  const { data: profile, error } = await db.from("profiles")
+    .select("id,school_id,role,full_name,phone,avatar_url,active")
+    .eq("id", user.id).maybeSingle();
+  if (error || !profile || !profile.active) {
+    await db.auth.signOut();
+    $("loginMessage").textContent = error?.message || "Your account profile is not active. Contact your school administrator.";
+    return;
+  }
+  currentProfile = profile;
+  if (profile.school_id) {
+    const { data } = await db.from("schools").select("id,name,county,town,status").eq("id", profile.school_id).maybeSingle();
+    currentSchool = data;
+  }
+  $("loginView").classList.add("hidden");
+  $("dashboardView").classList.remove("hidden");
+  $("signOutBtn").classList.remove("hidden");
+  $("userName").textContent = profile.full_name || user.email;
+  $("userRole").textContent = profile.role.replaceAll("_", " ");
+  $("userInitials").textContent = initials(profile.full_name || user.email);
+  $("roleEyebrow").textContent = currentSchool?.name || "PLATFORM WORKSPACE";
+  $("welcomeTitle").textContent = greeting(profile.role);
+  $("welcomeSub").textContent = currentSchool ? [currentSchool.name, currentSchool.town, currentSchool.county].filter(Boolean).join(" · ") : "Manage schools and platform access.";
+  await refreshDashboard();
+}
+
+function initials(name) {
+  return name.split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(x => x[0].toUpperCase()).join("");
+}
+function greeting(role) {
+  return ({super_admin:"Platform overview",school_admin:"School dashboard",teacher:"Teacher workspace",parent:"Parent portal",bursar:"Fees & accounts"})[role] || "Dashboard";
+}
+function showPanel(name) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.panel === name));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("hidden", p.id !== "panel-" + name));
+}
+async function refreshDashboard() {
+  const role = currentProfile.role;
+  const cards = role === "super_admin"
+    ? [["Schools","schools"],["Active schools","active"],["Pending approval","pending"],["Your role","Super Admin"]]
+    : [["Students","students"],["Teachers","teachers"],["Fee invoices","invoices"],["Announcements","updates"]];
+  $("statGrid").innerHTML = cards.map(([label,value]) => `<div class="stat-card"><small>${label}</small><strong id="stat-${value}">—</strong></div>`).join("");
+  if (role === "super_admin") {
+    const { data } = await db.from("schools").select("id,status");
+    const schools = data || [];
+    setStat("schools", schools.length); setStat("active", schools.filter(x=>x.status==="active").length); setStat("pending", schools.filter(x=>x.status==="pending").length); setStat("updates","—");
+  } else {
+    const schoolId = currentProfile.school_id;
+    if (schoolId) {
+      const [s,t,i,a] = await Promise.all([
+        db.from("students").select("id",{count:"exact",head:true}).eq("school_id",schoolId).eq("active",true),
+        db.from("profiles").select("id",{count:"exact",head:true}).eq("school_id",schoolId).eq("role","teacher").eq("active",true),
+        db.from("fee_invoices").select("id",{count:"exact",head:true}).eq("school_id",schoolId),
+        db.from("announcements").select("id",{count:"exact",head:true}).eq("school_id",schoolId)
+      ]);
+      setStat("students",s.count ?? "—");setStat("teachers",t.count ?? "—");setStat("invoices",i.count ?? "—");setStat("updates",a.count ?? "—");
+    } else { ["students","teachers","invoices","updates"].forEach(k=>setStat(k,"—")); }
+  }
+  await Promise.all([loadAnnouncements(), loadStudents(), loadFees(), loadMessages()]);
+}
+function setStat(id,value){const el=$("stat-"+id);if(el)el.textContent=value;}
+async function loadAnnouncements() {
+  let q = db.from("announcements").select("id,title,body,priority,published_at").order("published_at",{ascending:false}).limit(8);
+  if (currentProfile.school_id) q=q.eq("school_id",currentProfile.school_id);
+  const {data,error}=await q;
+  if(error){$("overviewFeed").innerHTML=empty(error.message);$("announcementsContent").innerHTML=empty(error.message);return;}
+  const html=(data||[]).map(x=>`<article class="feed-item"><b>${esc(x.title)} ${x.priority==="urgent"?"⚠":""}</b><p>${esc(x.body)}</p><small>${new Date(x.published_at).toLocaleString("en-KE")}</small></article>`).join("")||empty("No announcements have been published yet.");
+  $("overviewFeed").innerHTML=html;$("announcementsContent").innerHTML=html;
+}
+async function loadStudents() {
+  const q=db.from("students").select("admission_no,full_name,photo_url,class_id,active").order("full_name").limit(100);
+  const {data,error}=await q;
+  if(error){$("studentsContent").innerHTML=empty(error.message);return;}
+  $("studentsContent").innerHTML=table(["Admission no.","Student","Status"],(data||[]).map(x=>[esc(x.admission_no),esc(x.full_name),x.active?"Active":"Inactive"]));
+}
+async function loadFees() {
+  const {data,error}=await db.from("fee_invoices").select("invoice_number,term,academic_year,amount_due,student_id,due_date").order("created_at",{ascending:false}).limit(100);
+  if(error){$("feesContent").innerHTML=empty(error.message);return;}
+  $("feesContent").innerHTML=table(["Invoice","Term","Year","Amount (KES)"],(data||[]).map(x=>[esc(x.invoice_number),esc(x.term),x.academic_year,Number(x.amount_due).toLocaleString("en-KE",{minimumFractionDigits:2})]));
+}
+async function loadMessages() {
+  const {data,error}=await db.from("direct_messages").select("id,subject,body,created_at,sender_id,recipient_id").or(`sender_id.eq.${currentProfile.id},recipient_id.eq.${currentProfile.id}`).order("created_at",{ascending:false}).limit(10);
+  if(error){$("messagesContent").innerHTML=empty(error.message);return;}
+  $("messagesContent").innerHTML=(data||[]).map(x=>`<article class="feed-item"><b>${esc(x.subject||"School message")}</b><p>${esc(x.body)}</p><small>${new Date(x.created_at).toLocaleString("en-KE")}</small></article>`).join("")||empty("No messages yet.");
+}
+function table(headers,rows){if(!rows.length)return empty("No records found.");return `<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
+function empty(message){return `<p class="empty">${esc(message)}</p>`;}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+db.auth.onAuthStateChange((event) => { if(event==="SIGNED_IN") loadWorkspace(); });
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session)await loadWorkspace();})();
