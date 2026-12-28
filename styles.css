@@ -52,3 +52,7 @@
 .school-context-banner small{font-size:10px;letter-spacing:1.2px;font-weight:800;color:#1b6654;margin-bottom:4px}
 .school-context-banner strong{font:800 16px Manrope,sans-serif;color:#123c35}
 @media(max-width:600px){.school-context-banner{align-items:stretch;flex-direction:column}.school-context-banner .btn{width:100%}}
+
+
+/* Student photo upload preview */
+.student-photo-preview{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--muted);font-size:12px;line-height:1.4}.student-photo-preview img{width:76px;height:88px;object-fit:cover;border-radius:9px;border:1px solid var(--line);background:var(--paper)}
