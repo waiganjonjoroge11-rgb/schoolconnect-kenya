@@ -70,7 +70,7 @@ async function signUp(event) {
     if (firebaseAuth.currentUser) await firebaseSignOut(firebaseAuth);
     const { data, error } = await authClient.auth.signUp({
       email, password,
-      options: { data: { full_name: name }, emailRedirectTo: window.location.origin + window.location.pathname }
+      options: { data: { full_name: name }, emailRedirectTo: "https://schoolconnect-kenya.web.app/" }
     });
     if (error) throw error;
     if (data.session) {
@@ -90,7 +90,8 @@ async function sendPasswordReset() {
   if (!email) { $("loginMessage").textContent = "Enter your email address first, then tap Forgot password."; return; }
   $("loginMessage").textContent = "Sending password reset link…";
   try {
-    await sendPasswordResetEmail(firebaseAuth, email, { url: window.location.origin + window.location.pathname });
+    const { error } = await authClient.auth.resetPasswordForEmail(email, { redirectTo: "https://schoolconnect-kenya.web.app/?auth=recovery" });
+    if (error) throw error;
     $("loginMessage").textContent = "If an account exists, a reset link has been sent. Check your inbox and spam folder.";
   } catch (error) { $("loginMessage").textContent = error?.message || "Could not send reset email."; }
 }
@@ -100,12 +101,10 @@ async function saveNewPassword(event) {
   const password = $("newPassword").value, confirm = $("newPasswordConfirm").value;
   if (password.length < 8) { $("recoveryMessage").textContent = "Use a password with at least 8 characters."; return; }
   if (password !== confirm) { $("recoveryMessage").textContent = "The passwords do not match."; return; }
-  const code = new URLSearchParams(window.location.search).get("oobCode");
-  if (!code) { $("recoveryMessage").textContent = "This reset link is invalid or expired. Request a new one."; return; }
   const button = $("recoveryForm").querySelector("button[type=submit]"); button.disabled = true;
   try {
-    await verifyPasswordResetCode(firebaseAuth, code);
-    await confirmPasswordReset(firebaseAuth, code, password);
+    const { error } = await authClient.auth.updateUser({ password });
+    if (error) throw error;
     $("recoveryMessage").textContent = "Your password has been updated. You can now sign in.";
     $("recoveryForm").reset(); window.history.replaceState({}, document.title, window.location.pathname);
     setTimeout(() => showAuthView("loginView"), 1200);
@@ -225,18 +224,17 @@ function table(headers,rows){if(!rows.length)return empty("No records found.");r
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 // Supabase Auth is the sole login/signup authority; no Firebase auth-state listener.
-authClient.auth.onAuthStateChange((_event, session) => {
-  if (session?.user && !firebaseAuth.currentUser) setTimeout(() => loadWorkspace().catch(error => {
+authClient.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    showAuthView("recoveryView");
+    return;
+  }
+  if (session?.user && !firebaseAuth.currentUser && event !== "SIGNED_OUT") setTimeout(() => loadWorkspace().catch(error => {
     $("loginMessage").textContent = error?.message || "Could not open your workspace.";
   }), 0);
 });
 const resetParams = new URLSearchParams(window.location.search);
-if (resetParams.get("mode") === "resetPassword" && resetParams.get("oobCode")) {
-  showAuthView("recoveryView");
-  verifyPasswordResetCode(firebaseAuth, resetParams.get("oobCode")).catch(() => {
-    $("recoveryMessage").textContent = "This reset link is invalid or expired. Request a new one.";
-  });
-}
+if (resetParams.get("auth") === "recovery") showAuthView("recoveryView");
 
 
 // Account diagnostics: read-only checks; never creates a test user.
