@@ -174,17 +174,18 @@
           <div id="studentsContent" class="table-wrap"><p class="empty">Student records will appear here according to your permissions.</p></div>
         </section>
         <section id="panel-parent-accounts" class="panel hidden">
-          <div class="panel-heading"><div><p class="eyebrow">FAMILY ACCESS</p><h2>Parent Account Registration</h2><p class="muted form-help">Create a parent invitation and connect it to one or more existing students. Parents use the invited email to set a password and sign in.</p></div><button id="parentAccountsRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
+          <div class="panel-heading"><div><p class="eyebrow">FAMILY ACCESS</p><h2>Parent Account Registration</h2><p class="muted form-help">Create the parent’s login account here. Set their email and password, then connect one or more existing students. The parent signs in with these credentials.</p></div><button id="parentAccountsRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
           <form id="parentAccountForm" class="school-form">
             <div class="school-form-grid">
               <div><label for="parentAccountName">Parent full name *</label><input id="parentAccountName" required maxlength="180" autocomplete="name" placeholder="Parent or guardian full name"></div>
               <div><label for="parentAccountEmail">Parent email address *</label><input id="parentAccountEmail" type="email" required maxlength="180" autocomplete="email" placeholder="parent@example.com"></div>
+              <div><label for="parentAccountPassword">Parent login password *</label><input id="parentAccountPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></div>
               <div><label for="parentAccountRelationship">Relationship to child</label><select id="parentAccountRelationship"><option value="Parent">Parent</option><option value="Mother">Mother</option><option value="Father">Father</option><option value="Guardian">Guardian</option></select></div>
             </div>
             <p class="eyebrow">LINK EXISTING CHILDREN</p>
             <p class="muted form-help">Select every child who belongs to this parent. You can add more children to the same email later.</p>
             <div id="parentAccountStudentChoices" class="school-form-grid"><p class="empty">Loading existing students…</p></div>
-            <div class="school-form-actions"><button id="sendParentInvitationBtn" class="btn btn-primary" type="submit">Send parent invitation</button><span id="parentAccountMessage" class="form-message" role="status"></span></div>
+            <div class="school-form-actions"><button id="sendParentInvitationBtn" class="btn btn-primary" type="submit">Create parent account</button><span id="parentAccountMessage" class="form-message" role="status"></span></div>
           </form>
           <div class="panel-heading school-list-heading"><div><p class="eyebrow">PARENT DIRECTORY</p><h3>Parent accounts and linked children</h3></div></div>
           <div id="parentAccountsContent" class="table-wrap"><p class="empty">Parent invitations will appear here.</p></div>
