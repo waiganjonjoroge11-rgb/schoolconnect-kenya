@@ -17,6 +17,10 @@ $("backFromRecoveryBtn").addEventListener("click", () => showAuthView("loginView
 $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showPanel(btn.dataset.panel)));
+$("schoolForm")?.addEventListener("submit", saveSchool);
+$("cancelSchoolEditBtn")?.addEventListener("click", resetSchoolForm);
+$("refreshSchoolsBtn")?.addEventListener("click", loadSchools);
+$("schoolsContent")?.addEventListener("click", handleSchoolAction);
 
 async function signIn(event) {
   event.preventDefault();
@@ -148,6 +152,7 @@ async function loadWorkspace() {
   $("loginView").classList.add("hidden");
   $("dashboardView").classList.remove("hidden");
   $("signOutBtn").classList.remove("hidden");
+  $("schoolsTab")?.classList.toggle("hidden", profile.role !== "super_admin");
   $("userName").textContent = profile.full_name || user.email;
   $("userRole").textContent = profile.role.replaceAll("_", " ");
   $("userInitials").textContent = initials(profile.full_name || user.email);
@@ -177,6 +182,7 @@ async function refreshDashboard() {
     const { data } = await db.from("schools").select("id,status");
     const schools = data || [];
     setStat("schools", schools.length); setStat("active", schools.filter(x=>x.status==="active").length); setStat("pending", schools.filter(x=>x.status==="pending").length); setStat("updates","—");
+    await loadSchools();
   } else {
     const schoolId = currentProfile.school_id;
     if (schoolId) {
@@ -192,6 +198,97 @@ async function refreshDashboard() {
   await Promise.all([loadAnnouncements(), loadStudents(), loadFees(), loadMessages()]);
 }
 function setStat(id,value){const el=$("stat-"+id);if(el)el.textContent=value;}
+
+async function loadSchools() {
+  const host = $("schoolsContent");
+  if (!host || currentProfile?.role !== "super_admin") return;
+  host.innerHTML = '<p class="empty">Loading registered schools…</p>';
+  const { data, error } = await db.from("schools")
+    .select("id,name,school_code,county,town,address,phone,email,status,created_at")
+    .order("created_at", { ascending:false });
+  if (error) { host.innerHTML = empty("Could not load schools: " + error.message); return; }
+  if (!data?.length) { host.innerHTML = empty("No schools registered yet. Use the form above to register the first school."); return; }
+  host.innerHTML = '<table><thead><tr><th>School</th><th>Code</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+    data.map(s => {
+      const location = [s.town,s.county].filter(Boolean).map(esc).join(", ") || "—";
+      const next = s.status === "pending" ? "approve" : s.status === "active" ? "suspend" : "reactivate";
+      const label = next === "approve" ? "Approve" : next === "suspend" ? "Suspend" : "Activate";
+      return '<tr><td><b>' + esc(s.name) + '</b><br><small>' + esc(s.email || s.phone || "") + '</small></td><td>' + esc(s.school_code) + '</td><td>' + location + '</td><td><span class="status-pill status-' + esc(s.status) + '">' + esc(s.status) + '</span></td><td class="school-actions"><button class="btn btn-quiet" type="button" data-school-action="edit" data-school-id="' + s.id + '">Edit</button><button class="btn btn-quiet" type="button" data-school-action="' + next + '" data-school-id="' + s.id + '">' + label + '</button></td></tr>';
+    }).join("") + '</tbody></table>';
+  host.dataset.schools = JSON.stringify(data);
+}
+async function saveSchool(event) {
+  event.preventDefault();
+  if (currentProfile?.role !== "super_admin") return;
+  const button = $("saveSchoolBtn"), message = $("schoolFormMessage");
+  const id = $("schoolEditId").value;
+  const payload = {
+    name: $("schoolName").value.trim(),
+    school_code: $("schoolCode").value.trim().toUpperCase(),
+    county: $("schoolCounty").value.trim() || null,
+    town: $("schoolTown").value.trim() || null,
+    address: $("schoolAddress").value.trim() || null,
+    phone: $("schoolPhone").value.trim() || null,
+    email: $("schoolEmail").value.trim().toLowerCase() || null
+  };
+  if (!payload.name || !payload.school_code) { message.textContent = "School name and school code are required."; return; }
+  button.disabled = true; message.textContent = id ? "Saving school changes…" : "Registering school…";
+  try {
+    const result = id
+      ? await db.from("schools").update(payload).eq("id", id).select("id").single()
+      : await db.from("schools").insert({...payload,status:"pending"}).select("id").single();
+    if (result.error) throw result.error;
+    message.textContent = id ? "School details updated." : "School registered and set to Pending approval.";
+    resetSchoolForm();
+    await Promise.all([loadSchools(), refreshSchoolStats()]);
+  } catch (error) {
+    message.textContent = error?.message || "Could not save this school.";
+  } finally { button.disabled = false; }
+}
+function resetSchoolForm() {
+  $("schoolForm")?.reset();
+  $("schoolEditId").value = "";
+  $("saveSchoolBtn").textContent = "Register school";
+  $("cancelSchoolEditBtn").classList.add("hidden");
+}
+async function handleSchoolAction(event) {
+  const button = event.target.closest("button[data-school-action]");
+  if (!button || currentProfile?.role !== "super_admin") return;
+  const id = button.dataset.schoolId, action = button.dataset.schoolAction;
+  const rows = JSON.parse($("schoolsContent").dataset.schools || "[]");
+  const school = rows.find(x => x.id === id);
+  if (!school) return;
+  if (action === "edit") {
+    $("schoolEditId").value = school.id;
+    $("schoolName").value = school.name || "";
+    $("schoolCode").value = school.school_code || "";
+    $("schoolCounty").value = school.county || "";
+    $("schoolTown").value = school.town || "";
+    $("schoolAddress").value = school.address || "";
+    $("schoolPhone").value = school.phone || "";
+    $("schoolEmail").value = school.email || "";
+    $("saveSchoolBtn").textContent = "Save school changes";
+    $("cancelSchoolEditBtn").classList.remove("hidden");
+    $("schoolFormMessage").textContent = "Editing " + school.name;
+    $("schoolForm").scrollIntoView({behavior:"smooth",block:"start"});
+    return;
+  }
+  const status = action === "approve" || action === "reactivate" ? "active" : "suspended";
+  const confirmText = action === "approve" ? "Approve and activate " : action === "suspend" ? "Suspend " : "Reactivate ";
+  if (!window.confirm(confirmText + school.name + "?")) return;
+  button.disabled = true;
+  const {error} = await db.from("schools").update({status}).eq("id",id);
+  if (error) { window.alert("Could not update school: " + error.message); button.disabled = false; return; }
+  await Promise.all([loadSchools(), refreshSchoolStats()]);
+}
+async function refreshSchoolStats() {
+  const {data,error}=await db.from("schools").select("id,status");
+  if (error) return;
+  setStat("schools",data.length);
+  setStat("active",data.filter(x=>x.status==="active").length);
+  setStat("pending",data.filter(x=>x.status==="pending").length);
+}
+
 async function loadAnnouncements() {
   let q = db.from("announcements").select("id,title,body,priority,published_at").order("published_at",{ascending:false}).limit(8);
   if (currentProfile.school_id) q=q.eq("school_id",currentProfile.school_id);
