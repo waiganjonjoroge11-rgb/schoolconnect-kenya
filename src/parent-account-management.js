@@ -35,15 +35,16 @@ export function initParentAccountManagement({ db, getProfile }) {
   async function sendInvitation(e){
     e.preventDefault();const p=getProfile(),btn=$("sendParentInvitationBtn"),msg=$("parentAccountMessage");
     if(!p?.school_id||!["school_admin","super_admin"].includes(p.role)){msg.textContent="Only school management can send parent invitations.";return;}
-    const full_name=$("parentAccountName").value.trim(),email=$("parentAccountEmail").value.trim().toLowerCase(),relationship=$("parentAccountRelationship").value;
+    const full_name=$("parentAccountName").value.trim(),email=$("parentAccountEmail").value.trim().toLowerCase(),password=$("parentAccountPassword").value,relationship=$("parentAccountRelationship").value;
     const student_ids=[...document.querySelectorAll('input[name="parentAccountStudent"]:checked')].map(x=>x.value);
     if(!full_name||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){msg.textContent="Enter the parent’s full name and a valid email address.";return;}
+    if(password.length<8){msg.textContent="Set a parent password with at least 8 characters.";return;}
     if(!student_ids.length){msg.textContent="Select at least one existing child to link to this parent.";return;}
-    btn.disabled=true;msg.textContent="Creating the parent account invitation and linking the selected children…";
+    btn.disabled=true;msg.textContent="Creating the parent login account and linking the selected children…";
     try{
-      const {data,error}=await db.functions.invoke("parent-account-invite",{body:{school_id:p.school_id,full_name,email,student_ids,relationship}});
+      const {data,error}=await db.functions.invoke("parent-account-invite",{body:{school_id:p.school_id,full_name,email,password,student_ids,relationship}});
       if(error)throw error;if(data?.error)throw new Error(data.error);
-      msg.textContent=data?.invitation_sent?"Parent invitation sent to "+email+". They must use this email to set a password and sign in.":"Parent account already exists. The selected children have been linked to "+email+". They can sign in using their existing password.";
+      msg.textContent="Parent account created successfully for "+email+". Share the email and password securely with the parent so they can sign in.";
       $("parentAccountForm").reset();await load();
     }catch(err){msg.textContent=err?.message||"Could not send the parent invitation.";}
     finally{btn.disabled=false;}
