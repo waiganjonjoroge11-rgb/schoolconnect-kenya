@@ -13,7 +13,7 @@ export function initStudentFees({db,getProfile}) {
 
  async function load(){
   const p=getProfile();if(!p)return;
-  const staff=["school_admin","bursar"].includes(p.role),parent=p.role==="parent";
+  const staff=["school_admin","bursar"].includes(p.role)||(p.role==="super_admin"&&!!p.school_id),parent=p.role==="parent";
   ["studentAdminTools","feeAdminTools"].forEach(id=>$(id)?.classList.toggle("hidden",!staff));
   $("studentForm")?.classList.toggle("hidden",!staff);
   $("feeInvoiceForm")?.classList.toggle("hidden",!staff);
@@ -30,6 +30,7 @@ export function initStudentFees({db,getProfile}) {
  }
  async function loadStudents(){
   const p=getProfile(),host=$("studentsContent");if(!p||!host)return;
+  if(p.role==="super_admin"&&!p.school_id){students=[];host.innerHTML='<p class="empty">Choose Open school from the Schools directory to manage student records.</p>';return;}
   host.innerHTML='<p class="empty">Loading students…</p>';
   let q=db.from("students").select("id,school_id,admission_no,full_name,date_of_birth,photo_url,class_id,active").order("full_name").limit(300);
   if(p.school_id)q=q.eq("school_id",p.school_id);
@@ -46,7 +47,7 @@ export function initStudentFees({db,getProfile}) {
   ["invoiceStudent","paymentStudent"].forEach(id=>{if($(id))$(id).innerHTML=options;});
  }
  async function saveStudent(e){
-  e.preventDefault();const p=getProfile();if(!p?.school_id||!["school_admin","bursar"].includes(p.role))return;
+  e.preventDefault();const p=getProfile();if(!p?.school_id||!["school_admin","bursar","super_admin"].includes(p.role))return;
   const btn=$("saveStudentBtn"),msg=$("studentFormMessage"),edit=$("studentEditId").value;
   const admission=$("studentAdmission").value.trim(),name=$("studentName").value.trim();
   if(!admission||!name){msg.textContent="Admission number and student name are required.";return;}
@@ -85,6 +86,7 @@ export function initStudentFees({db,getProfile}) {
  }
  async function loadFees(){
   const p=getProfile();if(!p)return;if(p.role==="parent")return loadParentFees();
+  if(p.role==="super_admin"&&!p.school_id){$("feesContent").innerHTML='<p class="empty">Choose a school from the Schools directory to view fees and balances.</p>';return;}
   const host=$("feesContent");if(!host)return;host.innerHTML='<p class="empty">Loading fee statements…</p>';
   let q=db.from("fee_invoices").select("id,school_id,invoice_number,term,academic_year,amount_due,due_date,student_id").order("created_at",{ascending:false}).limit(300);if(p.school_id)q=q.eq("school_id",p.school_id);
   const {data,error}=await q;if(error){host.innerHTML='<p class="empty">Could not load invoices: '+esc(error.message)+'</p>';return;}invoices=data||[];
