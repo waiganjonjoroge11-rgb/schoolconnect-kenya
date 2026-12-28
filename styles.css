@@ -87,3 +87,7 @@
 /* Teacher passport photos */
 .teacher-photo-thumb{width:46px;height:52px;object-fit:cover;border-radius:9px;border:1px solid var(--line);background:var(--paper)}
 .teacher-photo-placeholder{display:inline-grid;place-items:center;width:46px;height:52px;border-radius:9px;background:var(--mint);color:var(--green);font-weight:800}
+
+
+/* Multi-teacher student assignment */
+.assignment-teacher-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#fff;max-height:280px;overflow:auto}.assignment-teacher-option{display:flex!important;align-items:center;gap:10px;margin:0!important;padding:10px;border:1px solid var(--line);border-radius:9px;cursor:pointer;min-height:54px}.assignment-teacher-option input{width:19px!important;height:19px!important;flex:0 0 auto;accent-color:var(--green2)}.assignment-teacher-option span,.assignment-teacher-option b,.assignment-teacher-option small{display:block}.assignment-teacher-option small{font-size:11px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.field-label{display:block;font-size:12px;font-weight:700;margin:13px 0 7px}
