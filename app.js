@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { auth as firebaseAuth } from "./src/firebase.js";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, verifyPasswordResetCode, updateProfile, signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, verifyPasswordResetCode, updateProfile, sendEmailVerification, signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
 const SUPABASE_URL = "https://zbgefxsshxcaqnemijfq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV";
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -59,10 +59,17 @@ async function signUp(event) {
     message.textContent = "Creating your secure Firebase account…";
     const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
     await updateProfile(credential.user, { displayName: name });
+    let verificationNotice = "";
+    try {
+      await sendEmailVerification(credential.user);
+      verificationNotice = " A verification email has been sent; check your inbox and spam folder.";
+    } catch (verificationError) {
+      console.warn("Firebase verification email could not be sent:", verificationError);
+    }
     const { data, error } = await db.rpc("schoolconnect_ensure_firebase_profile", { p_full_name: name });
     if (error) throw error;
     if (!data?.id || !data?.active) throw new Error("Your school profile is not active. Contact the platform administrator.");
-    message.textContent = "Account created successfully. Opening your workspace…";
+    message.textContent = "Account created successfully. Opening your workspace…" + verificationNotice;
   } catch (error) {
     console.error("Firebase signup failed:", error);
     message.textContent = "Account creation failed: " + (error?.message || "Please try again.");
@@ -107,22 +114,17 @@ async function signOut() {
 async function loadWorkspace() {
   const user = firebaseAuth.currentUser;
   if (!user) return;
-  let { data: profile, error } = await db.from("profiles")
-    .select("id,school_id,role,full_name,phone,avatar_url,active")
-    .eq("firebase_uid", user.uid).maybeSingle();
-  if (!error && !profile) {
-    const provision = await db.rpc("schoolconnect_ensure_firebase_profile", {
-      p_full_name: user.displayName || ""
-    });
-    if (!provision.error) {
-      const retry = await db.from("profiles")
-        .select("id,school_id,role,full_name,phone,avatar_url,active")
-        .eq("firebase_uid", user.uid).maybeSingle();
-      profile = retry.data;
-      error = retry.error;
-    } else {
-      error = provision.error;
-    }
+  const provision = await db.rpc("schoolconnect_ensure_firebase_profile", {
+    p_full_name: user.displayName || ""
+  });
+  let profile = null;
+  let error = provision.error || null;
+  if (!error) {
+    const lookup = await db.from("profiles")
+      .select("id,school_id,role,full_name,phone,avatar_url,active")
+      .eq("firebase_uid", user.uid).maybeSingle();
+    profile = lookup.data;
+    error = lookup.error;
   }
   if (error || !profile || !profile.active) {
     await firebaseSignOut(firebaseAuth);
