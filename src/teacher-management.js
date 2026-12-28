@@ -6,6 +6,7 @@ export function initTeacherManagement({ db, getProfile }) {
   $("teacherRegisterForm")?.addEventListener("submit", registerTeacher);
   $("teacherPhoto")?.addEventListener("change", previewTeacherPhoto);
   $("teacherAssignForm")?.addEventListener("submit", assignStudent);
+  $("assignmentStudent")?.addEventListener("change", renderAssignedTeacherChecklist);
   $("teacherRefreshBtn")?.addEventListener("click", load);
   $("teacherAssignmentsContent")?.addEventListener("click", handleAssignmentAction);
 
@@ -105,25 +106,55 @@ export function initTeacherManagement({ db, getProfile }) {
     e.preventDefault();
     const p = getProfile(), msg = $("teacherAssignMessage"), btn = $("teacherAssignBtn");
     if (!p?.school_id || !(p.role === "school_admin" || p.role === "super_admin")) return;
-    const teacher_id = $("assignmentTeacher").value, student_id = $("assignmentStudent").value;
-    if (!teacher_id || !student_id) { msg.textContent = "Choose both a teacher and a student."; return; }
-    btn.disabled = true; msg.textContent = "Linking student to teacher…";
+    const student_id = $("assignmentStudent").value;
+    const selectedTeacherIds = [...$("assignmentTeachersList").querySelectorAll('input[name="assignedTeacher"]:checked')].map(input => input.value);
+    if (!student_id) { msg.textContent = "Choose a student first."; return; }
+    if (!selectedTeacherIds.length) { msg.textContent = "Choose at least one teacher to assign to this student."; return; }
+    btn.disabled = true; msg.textContent = "Saving assigned teachers…";
     try {
-      const { error } = await db.from("student_teacher_assignments").insert({ school_id: p.school_id, teacher_id, student_id, created_by: p.id });
-      if (error?.code === "23505") throw new Error("This student is already linked to that teacher.");
-      if (error) throw error;
-      msg.textContent = "Student successfully linked to teacher.";
-      $("assignmentStudent").value = "";
+      const existingForStudent = assignments.filter(a => a.student_id === student_id);
+      const existingIds = existingForStudent.map(a => a.teacher_id);
+      const addIds = selectedTeacherIds.filter(id => !existingIds.includes(id));
+      const removeRows = existingForStudent.filter(a => !selectedTeacherIds.includes(a.teacher_id));
+      if (addIds.length) {
+        const { error } = await db.from("student_teacher_assignments").insert(addIds.map(teacher_id => ({ school_id: p.school_id, teacher_id, student_id, created_by: p.id })));
+        if (error) throw error;
+      }
+      if (removeRows.length) {
+        const { error } = await db.from("student_teacher_assignments").delete().in("id", removeRows.map(a => a.id)).eq("school_id", p.school_id);
+        if (error) throw error;
+      }
+      msg.textContent = "Assigned teachers saved successfully.";
       await load();
-    } catch (error) { msg.textContent = error.message || "Could not link student."; }
+      $("assignmentStudent").value = "";
+      renderAssignedTeacherChecklist();
+    } catch (error) { msg.textContent = error.message || "Could not save assigned teachers."; }
     finally { btn.disabled = false; }
   }
 
   function renderTeacherOptions() {
-    $("assignmentTeacher").innerHTML = '<option value="">Choose teacher</option>' +
-      teachers.filter(t => t.active).map(t => '<option value="' + t.id + '">' + esc(t.full_name) + (t.email ? ' · ' + esc(t.email) : '') + '</option>').join("");
     $("assignmentStudent").innerHTML = '<option value="">Choose student</option>' +
       students.map(s => '<option value="' + s.id + '">' + esc(s.full_name) + ' · ' + esc(s.admission_no) + '</option>').join("");
+    renderAssignedTeacherChecklist();
+  }
+
+  function renderAssignedTeacherChecklist() {
+    const host = $("assignmentTeachersList");
+    if (!host) return;
+    const studentId = $("assignmentStudent")?.value;
+    if (!studentId) {
+      host.innerHTML = '<p class="empty">Choose a student to see registered teachers.</p>';
+      return;
+    }
+    const activeTeachers = teachers.filter(t => t.active);
+    if (!activeTeachers.length) {
+      host.innerHTML = '<p class="empty">No active teachers are registered yet. Register teachers first.</p>';
+      return;
+    }
+    const assignedIds = new Set(assignments.filter(a => a.student_id === studentId).map(a => a.teacher_id));
+    host.innerHTML = activeTeachers.map(t =>
+      '<label class="assignment-teacher-option"><input type="checkbox" name="assignedTeacher" value="' + t.id + '"' + (assignedIds.has(t.id) ? ' checked' : '') + '><span><b>' + esc(t.full_name) + '</b><small>' + esc(t.email || t.phone || 'Registered teacher') + '</small></span></label>'
+    ).join("");
   }
 
   async function renderTeacherDirectory() {
