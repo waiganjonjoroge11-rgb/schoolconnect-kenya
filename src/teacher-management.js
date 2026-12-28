@@ -47,6 +47,7 @@ export function initTeacherManagement({ db, getProfile }) {
         assignments = assignments.filter(a => a.teacher_id === p.id);
       }
       renderAssignments(manager, p);
+      await loadDashboard(p);
     } catch (error) {
       $("teacherAssignmentsContent").innerHTML = '<p class="empty">Could not load teacher records: ' + esc(error.message) + '</p>';
       $("teacherDirectoryContent").innerHTML = "";
@@ -137,6 +138,60 @@ export function initTeacherManagement({ db, getProfile }) {
     const { error } = await db.from("student_teacher_assignments").delete().eq("id", btn.dataset.assignmentRemove).eq("school_id", p.school_id);
     if (error) { window.alert("Could not unlink student: " + error.message); btn.disabled = false; return; }
     await load();
+  }
+
+
+  $("teacherAttendanceForm")?.addEventListener("submit", saveAttendance);
+  $("teacherAssessmentForm")?.addEventListener("submit", saveAssessment);
+  let dashboardStudents=[], dashboardSubjects=[], dashboardClasses=[];
+  async function loadDashboard(p){
+    const host=$("teacherDashboard"); if(!host)return;
+    host.classList.toggle("hidden",p.role!=="teacher"); if(p.role!=="teacher")return;
+    $("teacherDashboardMessage").textContent="Loading your classroom…";
+    try{
+      const [cr,sr,lr]=await Promise.all([
+        db.from("classes").select("id,name,academic_year").eq("school_id",p.school_id).order("name"),
+        db.from("subjects").select("id,name").eq("school_id",p.school_id).order("name"),
+        db.from("teacher_assignments").select("class_id,subject_id").eq("school_id",p.school_id).eq("teacher_id",p.id)
+      ]);
+      if(cr.error)throw cr.error;if(sr.error)throw sr.error;if(lr.error)throw lr.error;
+      dashboardClasses=cr.data||[];dashboardSubjects=sr.data||[];
+      const classIds=[...new Set((lr.data||[]).map(x=>x.class_id))];
+      let classStudents=[],directStudents=[];
+      if(classIds.length){const r=await db.from("students").select("id,full_name,admission_no,class_id,photo_url,active").eq("school_id",p.school_id).eq("active",true).in("class_id",classIds).order("full_name");if(r.error)throw r.error;classStudents=r.data||[];}
+      const directIds=assignments.filter(x=>x.teacher_id===p.id).map(x=>x.student_id);
+      if(directIds.length){const r=await db.from("students").select("id,full_name,admission_no,class_id,photo_url,active").eq("school_id",p.school_id).in("id",directIds).eq("active",true);if(r.error)throw r.error;directStudents=r.data||[];}
+      const map=new Map([...classStudents,...directStudents].map(s=>[s.id,s]));dashboardStudents=[...map.values()];
+      const ids=dashboardStudents.map(s=>s.id);let attendance=[],results=[];
+      if(ids.length){const [ar,rr]=await Promise.all([
+        db.from("attendance_records").select("id,student_id,attendance_date,status,notes").eq("school_id",p.school_id).in("student_id",ids).order("attendance_date",{ascending:false}).limit(150),
+        db.from("assessment_results").select("id,student_id,subject_id,assessment_name,score,max_score,assessment_date").eq("school_id",p.school_id).in("student_id",ids).order("assessment_date",{ascending:false}).limit(150)
+      ]);if(ar.error)throw ar.error;if(rr.error)throw rr.error;attendance=ar.data||[];results=rr.data||[];}
+      const today=new Date().toISOString().slice(0,10),todayRows=attendance.filter(x=>x.attendance_date===today);
+      $("teacherDashboardMessage").textContent=dashboardStudents.length?"Your classroom overview is ready.":"No learners are linked yet. Ask the school administrator to assign students or classes.";
+      $("teacherDashboardStats").innerHTML=[["Assigned learners",dashboardStudents.length],["Classes",new Set(dashboardStudents.map(s=>s.class_id).filter(Boolean)).size],["Present / late today",todayRows.filter(x=>["present","late"].includes(x.status)).length],["Attendance recorded today",todayRows.length]].map(([l,v])=>'<div class="teacher-stat"><span>'+esc(l)+'</span><strong>'+v+'</strong></div>').join("");
+      const classMap=Object.fromEntries(dashboardClasses.map(x=>[x.id,x.name]));
+      $("teacherLearnerCards").innerHTML=dashboardStudents.length?dashboardStudents.map(s=>'<article class="teacher-learner">'+(s.photo_url?'<img src="'+esc(s.photo_url)+'" alt="">':'<span class="student-thumb student-placeholder">SC</span>')+'<div><strong>'+esc(s.full_name)+'</strong><small>'+esc(s.admission_no)+' · '+esc(classMap[s.class_id]||"No class")+'</small></div></article>').join(""):'<p class="empty">Your assigned learners will appear here.</p>';
+      const opts='<option value="">Choose learner</option>'+dashboardStudents.map(s=>'<option value="'+s.id+'">'+esc(s.full_name)+' · '+esc(s.admission_no)+'</option>').join("");
+      $("teacherAttendanceStudent").innerHTML=opts;$("teacherAssessmentStudent").innerHTML=opts;
+      $("teacherAssessmentSubject").innerHTML='<option value="">General assessment</option>'+dashboardSubjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("");
+      $("teacherAttendanceDate").value=today;$("teacherAssessmentDate").value=today;
+      $("teacherAttendanceRecords").innerHTML=attendance.length?'<table><thead><tr><th>Date</th><th>Student</th><th>Status</th><th>Note</th></tr></thead><tbody>'+attendance.slice(0,30).map(x=>'<tr><td>'+esc(x.attendance_date)+'</td><td>'+esc(map.get(x.student_id)?.full_name||"Student")+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.notes||"—")+'</td></tr>').join("")+'</tbody></table>':'<p class="empty">No attendance recorded yet.</p>';
+      $("teacherAssessmentRecords").innerHTML=results.length?'<table><thead><tr><th>Date</th><th>Student</th><th>Assessment</th><th>Score</th></tr></thead><tbody>'+results.slice(0,30).map(x=>'<tr><td>'+esc(x.assessment_date)+'</td><td>'+esc(map.get(x.student_id)?.full_name||"Student")+'</td><td>'+esc(x.assessment_name)+'</td><td>'+x.score+' / '+x.max_score+'</td></tr>').join("")+'</tbody></table>':'<p class="empty">No academic results recorded yet.</p>';
+    }catch(err){$("teacherDashboardMessage").textContent="Could not load dashboard: "+err.message;}
+  }
+  async function saveAttendance(e){
+    e.preventDefault();const p=getProfile(),msg=$("teacherAttendanceMessage"),btn=$("teacherAttendanceBtn"),student_id=$("teacherAttendanceStudent").value;
+    if(!student_id){msg.textContent="Choose a learner.";return;}btn.disabled=true;msg.textContent="Saving attendance…";
+    const {error}=await db.from("attendance_records").upsert({school_id:p.school_id,student_id,attendance_date:$("teacherAttendanceDate").value,status:$("teacherAttendanceStatus").value,notes:$("teacherAttendanceNote").value.trim()||null,recorded_by:p.id},{onConflict:"student_id,attendance_date"});
+    btn.disabled=false;if(error){msg.textContent=error.message;return;}msg.textContent="Attendance saved."; $("teacherAttendanceNote").value="";await loadDashboard(p);
+  }
+  async function saveAssessment(e){
+    e.preventDefault();const p=getProfile(),msg=$("teacherAssessmentMessage"),btn=$("teacherAssessmentBtn"),student_id=$("teacherAssessmentStudent").value,score=Number($("teacherAssessmentScore").value),max_score=Number($("teacherAssessmentMax").value);
+    if(!student_id||!$("teacherAssessmentName").value.trim()||!(max_score>0)||score<0||score>max_score){msg.textContent="Enter a learner, assessment name and a valid score.";return;}
+    btn.disabled=true;msg.textContent="Saving result…";
+    const {error}=await db.from("assessment_results").insert({school_id:p.school_id,student_id,subject_id:$("teacherAssessmentSubject").value||null,assessment_name:$("teacherAssessmentName").value.trim(),score,max_score,assessment_date:$("teacherAssessmentDate").value,entered_by:p.id});
+    btn.disabled=false;if(error){msg.textContent=error.message;return;}msg.textContent="Academic result saved."; $("teacherAssessmentForm").reset();await loadDashboard(p);
   }
 
   return { load };
