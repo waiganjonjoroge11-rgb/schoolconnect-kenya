@@ -49,31 +49,46 @@ async function signUp(event) {
   event?.preventDefault();
   const form = $("signupForm"), message = $("signupMessage");
   const button = form?.querySelector('button[type="submit"]');
+  if (!form || !message) return;
+  const name = $("signupName").value.trim();
+  const email = $("signupEmail").value.trim().toLowerCase();
+  const password = $("signupPassword").value;
+  const confirm = $("signupPasswordConfirm").value;
+  if (!name || !email) { message.textContent = "Enter your full name and email address."; return; }
+  if (password.length < 8) { message.textContent = "Use a password with at least 8 characters."; return; }
+  if (password !== confirm) { message.textContent = "The passwords do not match."; return; }
+  if (button) button.disabled = true;
+  message.textContent = "Connecting to secure account services…";
   try {
-    const name = $("signupName").value.trim(), email = $("signupEmail").value.trim().toLowerCase();
-    const password = $("signupPassword").value, confirm = $("signupPasswordConfirm").value;
-    if (!name || !email) { message.textContent = "Enter your full name and email address."; return; }
-    if (password.length < 8) { message.textContent = "Use a password with at least 8 characters."; return; }
-    if (password !== confirm) { message.textContent = "The passwords do not match."; return; }
-    if (button) button.disabled = true;
-    message.textContent = "Creating your secure Firebase account…";
-    const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
-    await updateProfile(credential.user, { displayName: name });
-    let verificationNotice = "";
+    let credential;
     try {
-      await sendEmailVerification(credential.user, { url: window.location.origin + window.location.pathname });
-      verificationNotice = " A verification email has been sent; check your inbox and spam folder.";
-    } catch (verificationError) {
-      console.warn("Firebase verification email could not be sent:", verificationError);
+      credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
+    } catch (createError) {
+      // A previous attempt may have created the Firebase user before profile setup failed.
+      if (createError?.code !== "auth/email-already-in-use") throw createError;
+      credential = await signInWithEmailAndPassword(firebaseAuth, email, password);
     }
-    const { data, error } = await db.rpc("schoolconnect_ensure_firebase_profile", { p_full_name: name });
+    if (!credential.user.displayName) {
+      await updateProfile(credential.user, { displayName: name });
+    }
+    message.textContent = "Firebase account verified. Setting up your SchoolConnect profile…";
+    const token = await credential.user.getIdToken(true);
+    const { data, error } = await db.rpc("schoolconnect_ensure_firebase_profile", {
+      p_full_name: name
+    }, { headers: { Authorization: "Bearer " + token } });
     if (error) throw error;
-    if (!data?.id || !data?.active) throw new Error("Your school profile is not active. Contact the platform administrator.");
-    message.textContent = "Account created successfully. Opening your workspace…" + verificationNotice;
+    if (!data?.id || !data?.active) {
+      throw new Error("Your account exists, but its school profile is not active. Contact the platform administrator.");
+    }
+    message.textContent = "Account created successfully. Your SchoolConnect workspace is opening…";
+    await loadWorkspace();
   } catch (error) {
-    console.error("Firebase signup failed:", error);
-    message.textContent = "Account creation failed: " + (error?.message || "Please try again.");
-  } finally { if (button) button.disabled = false; }
+    console.error("SchoolConnect account creation failed:", error);
+    const code = error?.code ? " [" + error.code + "]" : "";
+    message.textContent = "Account setup failed" + code + ": " + (error?.message || "Please try again.");
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 async function sendPasswordReset() {
