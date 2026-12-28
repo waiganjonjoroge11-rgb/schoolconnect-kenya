@@ -1,7 +1,7 @@
 export function initTeacherManagement({ db, getProfile }) {
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  let teachers = [], students = [], assignments = [], invites = [], teacherPhotoPreviewUrl = null;
+  let teachers = [], students = [], assignments = [], invites = [], teacherPhotoPreviewUrl = null, editingTeacherId = null;
 
   $("teacherRegisterForm")?.addEventListener("submit", registerTeacher);
   $("teacherPhoto")?.addEventListener("change", previewTeacherPhoto);
@@ -92,10 +92,17 @@ export function initTeacherManagement({ db, getProfile }) {
         ? await db.from("teacher_invites").update(row).eq("id", existing.id)
         : await db.from("teacher_invites").insert({ id: inviteId, ...row });
       if (result.error) throw result.error;
+      if (editingTeacherId) {
+        const { error: profileError } = await db.from("profiles").update({ full_name, phone: phone || null }).eq("id", editingTeacherId).eq("school_id", p.school_id).eq("role", "teacher");
+        if (profileError) throw profileError;
+      }
       if (uploadedPath && existing?.photo_url) await db.storage.from("teacher-photos").remove([existing.photo_url]);
       clearTeacherPhotoPreview();
       $("teacherRegisterForm").reset();
-      msg.textContent = "Teacher registered with photo. Ask them to create a SchoolConnect account using this exact email address; their teacher access will activate automatically.";
+      $("teacherEmail").readOnly = false;
+      editingTeacherId = null;
+      $("teacherRegisterBtn").textContent = "Register teacher";
+      msg.textContent = "Teacher details saved. Teacher access remains subject to school approval.";
       await load();
     } catch (error) {
       if (uploadedPath) await db.storage.from("teacher-photos").remove([uploadedPath]);
@@ -168,11 +175,11 @@ export function initTeacherManagement({ db, getProfile }) {
     const inviteByTeacher = Object.fromEntries(invites.map((i, n) => [i.accepted_teacher_id, { invite: i, photo: allPhotos[n] }]).filter(([teacherId]) => !!teacherId));
     const teacherRows = teachers.map(t => {
       const linked = inviteByTeacher[t.id], photo = linked?.photo;
-      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(t.full_name) + '</b></td><td>' + esc(t.email || "—") + '</td><td>' + esc(t.phone || "—") + '</td><td><span class="status-pill ' + (t.active ? 'status-active' : 'status-pending') + '">' + (t.active ? 'Active' : 'Awaiting school approval') + '</span></td><td>' + assignments.filter(a => a.teacher_id === t.id).length + '</td><td><button class="btn ' + (t.active ? 'btn-quiet' : 'btn-primary') + '" type="button" data-teacher-activation="' + t.id + '" data-active="' + (t.active ? 'true' : 'false') + '">' + (t.active ? 'Deactivate' : 'Approve & activate') + '</button></td></tr>';
+      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(t.full_name) + '</b></td><td>' + esc(t.email || "—") + '</td><td>' + esc(t.phone || "—") + '</td><td><span class="status-pill ' + (t.active ? 'status-active' : 'status-pending') + '">' + (t.active ? 'Active' : 'Awaiting school approval') + '</span></td><td>' + assignments.filter(a => a.teacher_id === t.id).length + '</td><td class="teacher-actions"><button class="btn btn-quiet" type="button" data-teacher-edit="' + t.id + '">Edit</button><button class="btn ' + (t.active ? 'btn-quiet' : 'btn-primary') + '" type="button" data-teacher-activation="' + t.id + '" data-active="' + (t.active ? 'true' : 'false') + '">' + (t.active ? 'Deactivate' : 'Approve') + '</button></td></tr>';
     }).join("");
     const pending = invites.filter(i => !i.accepted_teacher_id).map(i => {
       const n = invites.indexOf(i), photo = allPhotos[n];
-      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(i.full_name) + '</b></td><td>' + esc(i.email) + '</td><td>' + esc(i.phone || "—") + '</td><td colspan="2">Awaiting teacher account signup</td></tr>';
+      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(i.full_name) + '</b></td><td>' + esc(i.email) + '</td><td>' + esc(i.phone || "—") + '</td><td colspan="2">Awaiting teacher account signup</td><td><button class="btn btn-quiet" type="button" data-invite-edit="' + i.id + '">Edit</button></td></tr>';
     }).join("");
     host.innerHTML = teacherRows || pending
       ? '<table><thead><tr><th>Photo</th><th>Teacher</th><th>Email</th><th>Phone</th><th>Approval status</th><th>Students linked</th><th>School action</th></tr></thead><tbody>' + teacherRows + pending + '</tbody></table>'
@@ -214,9 +221,37 @@ export function initTeacherManagement({ db, getProfile }) {
   }
 
   async function handleTeacherApprovalAction(e) {
+    const editTeacher = e.target.closest("[data-teacher-edit]");
+    const editInvite = e.target.closest("[data-invite-edit]");
+    const p = getProfile();
+    if (editTeacher) {
+      const teacher = teachers.find(x => x.id === editTeacher.dataset.teacherEdit);
+      if (!teacher) return;
+      editingTeacherId = teacher.id;
+      $("teacherFullName").value = teacher.full_name || "";
+      $("teacherEmail").value = teacher.email || "";
+      $("teacherEmail").readOnly = true;
+      $("teacherPhone").value = teacher.phone || "";
+      $("teacherRegisterBtn").textContent = "Save teacher changes";
+      $("teacherRegisterMessage").textContent = "Editing " + teacher.full_name + ". Email is locked to protect the teacher login."; 
+      $("teacherRegisterForm").scrollIntoView({behavior:"smooth",block:"start"});
+      return;
+    }
+    if (editInvite) {
+      const invite = invites.find(x => x.id === editInvite.dataset.inviteEdit);
+      if (!invite) return;
+      editingTeacherId = null;
+      $("teacherFullName").value = invite.full_name || "";
+      $("teacherEmail").value = invite.email || "";
+      $("teacherEmail").readOnly = false;
+      $("teacherPhone").value = invite.phone || "";
+      $("teacherRegisterBtn").textContent = "Save teacher changes";
+      $("teacherRegisterMessage").textContent = "Editing the teacher registration. They must sign up with the saved email and then receive school approval."; 
+      $("teacherRegisterForm").scrollIntoView({behavior:"smooth",block:"start"});
+      return;
+    }
     const btn = e.target.closest("[data-teacher-activation]");
     if (!btn) return;
-    const p = getProfile();
     if (!p?.school_id || !(p.role === "school_admin" || p.role === "super_admin")) return;
     const activate = btn.dataset.active !== "true";
     btn.disabled = true;
