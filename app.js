@@ -1,3 +1,4 @@
+/* SchoolConnect Supabase-only authentication build v4 */
 import { authClient } from "./src/supabase-auth.js";
 import { auth as firebaseAuth } from "./src/firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, verifyPasswordResetCode, updateProfile, sendEmailVerification, signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
