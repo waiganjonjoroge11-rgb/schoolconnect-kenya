@@ -1,0 +1,131 @@
+export function initStudentFees({db,getProfile}) {
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const kes=v=>Number(v||0).toLocaleString("en-KE",{style:"currency",currency:"KES",maximumFractionDigits:2});
+ let students=[], invoices=[], parentInvoices=[];
+ $("studentForm")?.addEventListener("submit",saveStudent);
+ $("studentCancelBtn")?.addEventListener("click",resetStudent);
+ $("studentRefreshBtn")?.addEventListener("click",loadStudents);
+ $("studentsContent")?.addEventListener("click",editStudent);
+ $("feeInvoiceForm")?.addEventListener("submit",createInvoice);
+ $("feePaymentForm")?.addEventListener("submit",recordPayment);
+ $("parentPaymentForm")?.addEventListener("submit",submitParentPayment);
+
+ async function load(){
+  const p=getProfile();if(!p)return;
+  const staff=["school_admin","bursar"].includes(p.role),parent=p.role==="parent";
+  ["studentAdminTools","feeAdminTools"].forEach(id=>$(id)?.classList.toggle("hidden",!staff));
+  $("studentForm")?.classList.toggle("hidden",!staff);
+  $("feeInvoiceForm")?.classList.toggle("hidden",!staff);
+  $("feePaymentForm")?.classList.toggle("hidden",!staff);
+  $("parentPaymentForm")?.classList.toggle("hidden",!parent);
+  await Promise.all([loadStudents(),loadFees()]);
+ }
+ async function loadClasses(){
+  const p=getProfile();if(!p?.school_id)return;
+  const {data,error}=await db.from("classes").select("id,name,academic_year").eq("school_id",p.school_id).order("name");
+  if(error)throw error;
+  $("studentClass").innerHTML='<option value="">Select class (optional)</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+esc(c.name)+' · '+c.academic_year+'</option>').join("");
+ }
+ async function loadStudents(){
+  const p=getProfile(),host=$("studentsContent");if(!p||!host)return;
+  host.innerHTML='<p class="empty">Loading students…</p>';
+  let q=db.from("students").select("id,school_id,admission_no,full_name,date_of_birth,photo_url,class_id,active").order("full_name").limit(300);
+  if(p.school_id)q=q.eq("school_id",p.school_id);
+  const {data,error}=await q;if(error){host.innerHTML='<p class="empty">Could not load students: '+esc(error.message)+'</p>';return;}
+  students=data||[];await loadClasses().catch(()=>{});
+  const ids=[...new Set(students.map(s=>s.class_id).filter(Boolean))];let classes={};
+  if(ids.length){const {data:rows}=await db.from("classes").select("id,name").in("id",ids);(rows||[]).forEach(x=>classes[x.id]=x.name);}
+  const photos=await Promise.all(students.map(async s=>{if(!s.photo_url)return "";const {data:d}=await db.storage.from("student-photos").createSignedUrl(s.photo_url,3600);return d?.signedUrl||"";}));
+  const staff=["school_admin","bursar"].includes(p.role);
+  host.innerHTML=students.length?'<table><thead><tr><th>Photo</th><th>Admission</th><th>Student</th><th>Class</th><th>Status</th>'+(staff?'<th></th>':'')+'</tr></thead><tbody>'+
+   students.map((s,i)=>'<tr><td>'+(photos[i]?'<img class="student-thumb" src="'+esc(photos[i])+'" alt="Student photo">':'—')+'</td><td>'+esc(s.admission_no)+'</td><td><b>'+esc(s.full_name)+'</b><br><small>'+esc(s.date_of_birth||"DOB not set")+'</small></td><td>'+esc(classes[s.class_id]||"—")+'</td><td>'+(s.active?"Active":"Inactive")+'</td>'+(staff?'<td><button class="btn btn-quiet" type="button" data-student-edit="'+s.id+'">Edit</button></td>':'')+'</tr>').join("")+
+   '</tbody></table>':'<p class="empty">No students registered yet. Use the form above to register a student.</p>';
+  const options='<option value="">Choose student</option>'+students.map(s=>'<option value="'+s.id+'">'+esc(s.full_name)+' · '+esc(s.admission_no)+'</option>').join("");
+  ["invoiceStudent","paymentStudent"].forEach(id=>{if($(id))$(id).innerHTML=options;});
+ }
+ async function saveStudent(e){
+  e.preventDefault();const p=getProfile();if(!p?.school_id||!["school_admin","bursar"].includes(p.role))return;
+  const btn=$("saveStudentBtn"),msg=$("studentFormMessage"),edit=$("studentEditId").value;
+  const admission=$("studentAdmission").value.trim(),name=$("studentName").value.trim();
+  if(!admission||!name){msg.textContent="Admission number and student name are required.";return;}
+  btn.disabled=true;msg.textContent="Saving student…";
+  try{
+   const row={school_id:p.school_id,admission_no:admission,full_name:name,date_of_birth:$("studentDob").value||null,class_id:$("studentClass").value||null,active:$("studentActive").checked};
+   let sid=edit;
+   if(edit){const {error}=await db.from("students").update(row).eq("id",edit).eq("school_id",p.school_id);if(error)throw error;}
+   else{const {data,error}=await db.from("students").insert(row).select("id").single();if(error)throw error;sid=data.id;}
+   const file=$("studentPhoto").files?.[0];
+   if(file){
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>3*1024*1024)throw new Error("Use a JPG, PNG or WEBP photo up to 3 MB.");
+    const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg",path=p.school_id+"/"+sid+"/"+crypto.randomUUID()+"."+ext;
+    const {error:up}=await db.storage.from("student-photos").upload(path,file,{upsert:false,contentType:file.type});if(up)throw up;
+    const {error:ph}=await db.from("students").update({photo_url:path}).eq("id",sid).eq("school_id",p.school_id);if(ph)throw ph;
+   }
+   if(!edit){const emails=[$("parentEmail1").value,$("parentEmail2").value].map(x=>x.trim().toLowerCase()).filter(Boolean);
+    for(const email of [...new Set(emails)])await inviteParent(p,sid,email,$("parentRelationship").value);}
+   msg.textContent=edit?"Student details updated.":"Student registered. Parent invitations saved; matching parent accounts are linked automatically at sign-in.";
+   resetStudent();await loadStudents();
+  }catch(err){msg.textContent=err?.message||"Could not save student.";}finally{btn.disabled=false;}
+ }
+ async function inviteParent(p,sid,email,relationship){
+  const {data:old,error}=await db.from("student_guardian_invites").select("id").eq("school_id",p.school_id).eq("student_id",sid).ilike("parent_email",email).maybeSingle();if(error)throw error;
+  const row={school_id:p.school_id,student_id:sid,parent_email:email,relationship:relationship||null,created_by:p.id};
+  const result=old?await db.from("student_guardian_invites").update(row).eq("id",old.id):await db.from("student_guardian_invites").insert(row);if(result.error)throw result.error;
+ }
+ function resetStudent(){
+  $("studentForm")?.reset();$("studentEditId").value="";$("studentActive").checked=true;$("saveStudentBtn").textContent="Register student";$("parentLinkFields").classList.remove("hidden");
+ }
+ function editStudent(e){
+  const b=e.target.closest("[data-student-edit]");if(!b)return;const s=students.find(x=>x.id===b.dataset.studentEdit);if(!s)return;
+  $("studentEditId").value=s.id;$("studentAdmission").value=s.admission_no||"";$("studentName").value=s.full_name||"";$("studentDob").value=s.date_of_birth||"";$("studentClass").value=s.class_id||"";$("studentActive").checked=!!s.active;
+  $("parentLinkFields").classList.add("hidden");$("saveStudentBtn").textContent="Save student changes";$("studentForm").scrollIntoView({behavior:"smooth"});
+ }
+ async function loadFees(){
+  const p=getProfile();if(!p)return;if(p.role==="parent")return loadParentFees();
+  const host=$("feesContent");if(!host)return;host.innerHTML='<p class="empty">Loading fee statements…</p>';
+  let q=db.from("fee_invoices").select("id,school_id,invoice_number,term,academic_year,amount_due,due_date,student_id").order("created_at",{ascending:false}).limit(300);if(p.school_id)q=q.eq("school_id",p.school_id);
+  const {data,error}=await q;if(error){host.innerHTML='<p class="empty">Could not load invoices: '+esc(error.message)+'</p>';return;}invoices=data||[];
+  const ids=[...new Set(invoices.map(i=>i.student_id))];let paid={};
+  if(ids.length){const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");(ps||[]).forEach(x=>{const k=x.invoice_id||x.student_id;paid[k]=(paid[k]||0)+Number(x.amount);});}
+  const smap=Object.fromEntries(students.map(s=>[s.id,s]));
+  host.innerHTML=invoices.length?'<table><thead><tr><th>Invoice</th><th>Student</th><th>Term/year</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+
+   invoices.map(i=>{const v=Number(paid[i.id]||0)+Number(paid[i.student_id]||0);return '<tr><td>'+esc(i.invoice_number)+'</td><td>'+esc(smap[i.student_id]?.full_name||i.student_id)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been created yet.</p>';
+  $("paymentInvoice").innerHTML='<option value="">Choose invoice</option>'+invoices.map(i=>'<option value="'+i.id+'">'+esc(i.invoice_number)+' · '+kes(i.amount_due)+'</option>').join("");
+ }
+ async function createInvoice(e){
+  e.preventDefault();const p=getProfile(),btn=$("createInvoiceBtn");if(!p?.school_id)return;btn.disabled=true;
+  try{const sid=$("invoiceStudent").value,amount=Number($("invoiceAmount").value);if(!sid||!Number.isFinite(amount)||amount<=0)throw new Error("Choose a student and enter a fee amount.");
+   const {error}=await db.from("fee_invoices").insert({school_id:p.school_id,student_id:sid,invoice_number:$("invoiceNumber").value.trim()||"SC-"+Date.now(),term:$("invoiceTerm").value.trim(),academic_year:Number($("invoiceYear").value),description:$("invoiceDescription").value.trim()||null,amount_due:amount,due_date:$("invoiceDueDate").value||null});
+   if(error)throw error;$("feeInvoiceForm").reset();$("invoiceYear").value=new Date().getFullYear();$("feeInvoiceMessage").textContent="Fee invoice created.";await loadFees();
+  }catch(err){$("feeInvoiceMessage").textContent=err?.message||"Could not create invoice.";}finally{btn.disabled=false;}
+ }
+ async function recordPayment(e){
+  e.preventDefault();const p=getProfile(),btn=$("recordPaymentBtn");if(!p?.school_id)return;btn.disabled=true;
+  try{const sid=$("paymentStudent").value,amount=Number($("paymentAmount").value);if(!sid||!Number.isFinite(amount)||amount<=0)throw new Error("Choose a student and enter a payment amount.");
+   const {error}=await db.from("fee_payments").insert({school_id:p.school_id,student_id:sid,invoice_id:$("paymentInvoice").value||null,amount,currency:"KES",payment_method:$("paymentMethod").value,transaction_reference:$("paymentReference").value.trim()||null,receipt_url:$("paymentReceiptUrl").value.trim()||null,status:"verified",verified_by:p.id,verified_at:new Date().toISOString()});
+   if(error)throw error;$("feePaymentForm").reset();$("feePaymentMessage").textContent="Payment recorded and verified. Balances recalculated.";await loadFees();
+  }catch(err){$("feePaymentMessage").textContent=err?.message||"Could not record payment.";}finally{btn.disabled=false;}
+ }
+ async function loadParentFees(){
+  const p=getProfile(),host=$("feesContent");host.innerHTML='<p class="empty">Loading your children’s fee statements…</p>';
+  const {data:links,error:le}=await db.from("student_guardians").select("student_id").eq("parent_id",p.id);
+  if(le){host.innerHTML='<p class="empty">Could not load linked children: '+esc(le.message)+'</p>';return;}
+  const ids=[...new Set((links||[]).map(x=>x.student_id))];if(!ids.length){host.innerHTML='<p class="empty">No children linked yet. Ask the school to invite your account email.</p>';parentInvoices=[];return;}
+  const {data:rows,error}=await db.from("fee_invoices").select("id,school_id,student_id,invoice_number,term,academic_year,amount_due").in("student_id",ids).order("created_at",{ascending:false});
+  if(error){host.innerHTML='<p class="empty">Could not load fee statements: '+esc(error.message)+'</p>';return;}parentInvoices=rows||[];
+  const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");const paid={};(ps||[]).forEach(x=>{const k=x.invoice_id||x.student_id;paid[k]=(paid[k]||0)+Number(x.amount);});
+  const {data:children}=await db.from("students").select("id,full_name,admission_no").in("id",ids);const smap=Object.fromEntries((children||[]).map(s=>[s.id,s]));
+  host.innerHTML=parentInvoices.length?'<table><thead><tr><th>Child</th><th>Invoice</th><th>Term</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+
+   parentInvoices.map(i=>{const v=Number(paid[i.id]||0)+Number(paid[i.student_id]||0);return '<tr><td><b>'+esc(smap[i.student_id]?.full_name||"Student")+'</b><br><small>'+esc(smap[i.student_id]?.admission_no||"")+'</small></td><td>'+esc(i.invoice_number)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been issued for your linked children.</p>';
+  $("parentPaymentInvoice").innerHTML='<option value="">Choose invoice</option>'+parentInvoices.map(i=>'<option value="'+i.id+'">'+esc(smap[i.student_id]?.full_name||"Student")+' · '+esc(i.invoice_number)+'</option>').join("");
+ }
+ async function submitParentPayment(e){
+  e.preventDefault();const p=getProfile(),btn=$("submitParentPaymentBtn");if(p?.role!=="parent")return;btn.disabled=true;
+  try{const iid=$("parentPaymentInvoice").value,inv=parentInvoices.find(x=>x.id===iid),amount=Number($("parentPaymentAmount").value);if(!inv||!Number.isFinite(amount)||amount<=0)throw new Error("Choose an invoice and enter the amount paid.");
+   const {error}=await db.from("fee_payments").insert({school_id:inv.school_id,student_id:inv.student_id,invoice_id:inv.id,amount,currency:"KES",payment_method:$("parentPaymentMethod").value,transaction_reference:$("parentPaymentReference").value.trim()||null,receipt_url:$("parentPaymentReceiptUrl").value.trim()||null,status:"submitted",submitted_by:p.id});
+   if(error)throw error;$("parentPaymentForm").reset();$("parentPaymentMessage").textContent="Payment submitted for school verification. Your balance updates after confirmation.";await loadParentFees();
+  }catch(err){$("parentPaymentMessage").textContent=err?.message||"Could not submit payment.";}finally{btn.disabled=false;}
+ }
+ return {load};
+}
