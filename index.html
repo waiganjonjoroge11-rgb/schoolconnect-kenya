@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261228-student-fees-v1"></script>
+  <script type="module" src="./app.js?v=20261228-superadmin-school-access-v1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -99,12 +99,13 @@
       </section>
       <section id="dashboardView" class="hidden">
         <div class="welcome-row"><div><p class="eyebrow" id="roleEyebrow">SCHOOL WORKSPACE</p><h1 id="welcomeTitle">Dashboard</h1><p class="muted" id="welcomeSub">Your school at a glance.</p></div><div class="user-chip"><span class="avatar" id="userInitials">SC</span><span><b id="userName">Account</b><small id="userRole">Member</small></span></div></div>
+        <div id="schoolContextBanner" class="school-context-banner hidden"><div><small>SUPER ADMIN · MANAGING SCHOOL</small><strong id="schoolContextName"></strong></div><button id="exitSchoolContextBtn" class="btn btn-quiet" type="button">← Back to platform</button></div>
         <div id="statGrid" class="stat-grid"></div>
         <nav class="tabs" aria-label="Dashboard sections">
           <button class="tab active" data-panel="overview">Overview</button>
           <button id="schoolsTab" class="tab hidden" data-panel="schools">Schools</button>
-          <button class="tab" data-panel="students">Students</button>
-          <button class="tab" data-panel="fees">School fees</button>
+          <button id="studentsTab" class="tab hidden" data-panel="students">Students</button>
+          <button id="feesTab" class="tab hidden" data-panel="fees">School fees</button>
           <button class="tab" data-panel="announcements">Announcements</button>
           <button class="tab" data-panel="messages">Messages</button>
         </nav>
