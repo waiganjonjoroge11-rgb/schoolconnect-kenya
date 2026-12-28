@@ -28,7 +28,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261228-firebase-auth1"></script>
+  <script type="module" src="./app.js?v=20261228-firebase-auth2"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -47,6 +47,7 @@
         </div>
         <form id="loginForm" class="login-card">
           <div class="card-icon">↗</div><h2>Welcome back</h2><p class="muted">Sign in to your school account.</p>
+          <div class="signup-cta signup-cta-top"><span>New to SchoolConnect?</span><button id="showSignupBtn" class="btn btn-outline full" type="button" onclick="openSignupScreen()">Create account →</button></div>
           <label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@school.ac.ke" required>
           <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
           <button id="forgotPasswordBtn" class="text-link" type="button">Forgot password? Set or reset it here.</button>
@@ -54,7 +55,6 @@
           <p id="loginMessage" class="form-message" role="status"></p>
           <p class="security-note">Your access is controlled by your school role and secure database permissions.</p>
           <p id="firebaseStatus" class="security-note" aria-live="polite">Preparing Firebase services…</p>
-          <div class="signup-cta"><span>New to SchoolConnect?</span><button id="showSignupBtn" class="btn btn-outline full" type="button" onclick="openSignupScreen()">Create account →</button></div>
         </form>
       </section>
       <section id="signupView" class="auth-layout hidden">
