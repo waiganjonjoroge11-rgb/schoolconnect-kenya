@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 
 let currentProfile = null;
 let currentSchool = null;
+let activeSchoolContext = null;
 let studentFees = null;
 
 $("year").textContent = new Date().getFullYear();
@@ -18,7 +19,14 @@ $("backToLoginBtn").addEventListener("click", () => showAuthView("loginView"));
 $("backFromRecoveryBtn").addEventListener("click", () => showAuthView("loginView"));
 $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
-document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showPanel(btn.dataset.panel)));
+document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
+  showPanel(btn.dataset.panel);
+  if (["students","fees"].includes(btn.dataset.panel)) {
+    studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
+    await studentFees.load();
+  }
+}));
+$("exitSchoolContextBtn")?.addEventListener("click", exitSchoolManagement);
 $("schoolForm")?.addEventListener("submit", saveSchool);
 $("cancelSchoolEditBtn")?.addEventListener("click", resetSchoolForm);
 $("refreshSchoolsBtn")?.addEventListener("click", loadSchools);
@@ -147,6 +155,7 @@ async function loadWorkspace() {
     return;
   }
   currentProfile = profile;
+  activeSchoolContext = null;
   if (profile.school_id) {
     const { data } = await db.from("schools").select("id,name,county,town,status").eq("id", profile.school_id).maybeSingle();
     currentSchool = data;
@@ -198,8 +207,42 @@ async function refreshDashboard() {
     } else { ["students","teachers","invoices","updates"].forEach(k=>setStat(k,"—")); }
   }
   await Promise.all([loadAnnouncements(), loadMessages()]);
-  studentFees ||= initStudentFees({ db, getProfile: () => currentProfile });
+  studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
   await studentFees.load();
+}
+function getWorkspaceProfile() {
+  if (!currentProfile) return null;
+  return activeSchoolContext ? { ...currentProfile, school_id: activeSchoolContext.id } : currentProfile;
+}
+function updateSchoolContextUI() {
+  const enabled = currentProfile?.role === "super_admin" && !!activeSchoolContext;
+  $("schoolContextBanner")?.classList.toggle("hidden", !enabled);
+  if (enabled) $("schoolContextName").textContent = activeSchoolContext.name;
+  $("studentsTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
+  $("feesTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
+}
+async function enterSchoolManagement(school) {
+  if (currentProfile?.role !== "super_admin" || !school?.id) return;
+  if (school.status !== "active") { window.alert("Activate this school before opening its workspace."); return; }
+  activeSchoolContext = { id: school.id, name: school.name, county: school.county, town: school.town };
+  currentSchool = activeSchoolContext;
+  updateSchoolContextUI();
+  $("roleEyebrow").textContent = "SCHOOL MANAGEMENT · " + school.name;
+  $("welcomeTitle").textContent = school.name;
+  $("welcomeSub").textContent = "Super Admin access · " + [school.town, school.county].filter(Boolean).join(" · ");
+  showPanel("students");
+  studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
+  await studentFees.load();
+}
+function exitSchoolManagement() {
+  activeSchoolContext = null; currentSchool = null;
+  updateSchoolContextUI();
+  $("roleEyebrow").textContent = "PLATFORM WORKSPACE";
+  $("welcomeTitle").textContent = "Platform overview";
+  $("welcomeSub").textContent = "Manage schools and platform access.";
+  showPanel("schools");
+  studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
+  studentFees.load();
 }
 function setStat(id,value){const el=$("stat-"+id);if(el)el.textContent=value;}
 
@@ -217,7 +260,7 @@ async function loadSchools() {
       const location = [s.town,s.county].filter(Boolean).map(esc).join(", ") || "—";
       const next = s.status === "pending" ? "approve" : s.status === "active" ? "suspend" : "reactivate";
       const label = next === "approve" ? "Approve" : next === "suspend" ? "Suspend" : "Activate";
-      return '<tr><td><b>' + esc(s.name) + '</b><br><small>' + esc(s.email || s.phone || "") + '</small></td><td>' + esc(s.school_code) + '</td><td>' + location + '</td><td><span class="status-pill status-' + esc(s.status) + '">' + esc(s.status) + '</span></td><td class="school-actions"><button class="btn btn-quiet" type="button" data-school-action="edit" data-school-id="' + s.id + '">Edit</button><button class="btn btn-quiet" type="button" data-school-action="' + next + '" data-school-id="' + s.id + '">' + label + '</button></td></tr>';
+      return '<tr><td><b>' + esc(s.name) + '</b><br><small>' + esc(s.email || s.phone || "") + '</small></td><td>' + esc(s.school_code) + '</td><td>' + location + '</td><td><span class="status-pill status-' + esc(s.status) + '">' + esc(s.status) + '</span></td><td class="school-actions"><button class="btn btn-primary" type="button" data-school-action="enter" data-school-id="' + s.id + '">Open school</button><button class="btn btn-quiet" type="button" data-school-action="edit" data-school-id="' + s.id + '">Edit</button><button class="btn btn-quiet" type="button" data-school-action="' + next + '" data-school-id="' + s.id + '">' + label + '</button></td></tr>';
     }).join("") + '</tbody></table>';
   host.dataset.schools = JSON.stringify(data);
 }
@@ -270,6 +313,7 @@ async function handleSchoolAction(event) {
   const rows = JSON.parse($("schoolsContent").dataset.schools || "[]");
   const school = rows.find(x => x.id === id);
   if (!school) return;
+  if (action === "enter") { await enterSchoolManagement(school); return; }
   if (action === "edit") {
     $("schoolEditId").value = school.id;
     $("schoolName").value = school.name || "";
