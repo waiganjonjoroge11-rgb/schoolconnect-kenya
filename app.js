@@ -11,6 +11,12 @@ let currentSchool = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
+$("signupForm").addEventListener("submit", signUp);
+$("recoveryForm").addEventListener("submit", saveNewPassword);
+$("showSignupBtn").addEventListener("click", () => showAuthView("signupView"));
+$("backToLoginBtn").addEventListener("click", () => showAuthView("loginView"));
+$("backFromRecoveryBtn").addEventListener("click", () => showAuthView("loginView"));
+$("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => showPanel(btn.dataset.panel)));
 
@@ -29,6 +35,62 @@ async function signIn(event) {
     return;
   }
   await loadWorkspace();
+}
+
+function showAuthView(viewId) {
+  ["loginView","signupView","recoveryView"].forEach(id => $(id).classList.toggle("hidden", id !== viewId));
+}
+
+async function signUp(event) {
+  event.preventDefault();
+  const name = $("signupName").value.trim();
+  const email = $("signupEmail").value.trim();
+  const password = $("signupPassword").value;
+  const confirm = $("signupPasswordConfirm").value;
+  const button = $("signupForm").querySelector("button[type=submit]");
+  if (password.length < 8) { $("signupMessage").textContent = "Use a password with at least 8 characters."; return; }
+  if (password !== confirm) { $("signupMessage").textContent = "The passwords do not match."; return; }
+  button.disabled = true;
+  $("signupMessage").textContent = "Creating your secure account…";
+  const { data, error } = await db.auth.signUp({
+    email,
+    password,
+    options: { data: { full_name: name }, emailRedirectTo: window.location.origin }
+  });
+  button.disabled = false;
+  if (error) { $("signupMessage").textContent = error.message; return; }
+  if (data.session) {
+    $("signupMessage").textContent = "Account created. Opening your workspace…";
+    await loadWorkspace();
+  } else {
+    $("signupMessage").textContent = "Account created. Check your email and confirm your address, then return here to sign in. The first registered account becomes the platform administrator; later registrations need school approval.";
+  }
+}
+
+async function sendPasswordReset() {
+  const email = $("email").value.trim();
+  if (!email) { $("loginMessage").textContent = "Enter your email address first, then tap Forgot password."; return; }
+  $("loginMessage").textContent = "Sending password setup link…";
+  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+  $("loginMessage").textContent = error ? error.message : "If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.";
+}
+
+async function saveNewPassword(event) {
+  event.preventDefault();
+  const password = $("newPassword").value;
+  const confirm = $("newPasswordConfirm").value;
+  if (password.length < 8) { $("recoveryMessage").textContent = "Use a password with at least 8 characters."; return; }
+  if (password !== confirm) { $("recoveryMessage").textContent = "The passwords do not match."; return; }
+  const button = $("recoveryForm").querySelector("button[type=submit]");
+  button.disabled = true;
+  const { error } = await db.auth.updateUser({ password });
+  button.disabled = false;
+  $("recoveryMessage").textContent = error ? error.message : "Your password has been set. You can now sign in.";
+  if (!error) {
+    await db.auth.signOut();
+    $("recoveryForm").reset();
+    setTimeout(() => showAuthView("loginView"), 1200);
+  }
 }
 
 async function signOut() {
@@ -132,5 +194,8 @@ async function loadMessages() {
 function table(headers,rows){if(!rows.length)return empty("No records found.");return `<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-db.auth.onAuthStateChange((event) => { if(event==="SIGNED_IN") loadWorkspace(); });
+db.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_IN") loadWorkspace();
+  if (event === "PASSWORD_RECOVERY") showAuthView("recoveryView");
+});
 (async()=>{const {data:{session}}=await db.auth.getSession();if(session)await loadWorkspace();})();
