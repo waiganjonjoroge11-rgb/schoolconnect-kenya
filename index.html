@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <meta name="description" content="SchoolConnect Kenya connects schools, teachers and parents.">
+  <title>SchoolConnect Kenya</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="SchoolConnect Kenya home"><span class="brand-mark">SC</span><span>SchoolConnect <b>Kenya</b></span></a>
+      <div class="top-actions"><span class="kenya-tag">KENYA</span><button id="signOutBtn" class="btn btn-quiet hidden" type="button">Sign out</button></div>
+    </header>
+    <main>
+      <section id="loginView" class="login-layout">
+        <div class="intro">
+          <p class="eyebrow">ONE SCHOOL COMMUNITY</p>
+          <h1>Better connection.<br><span>Better learning.</span></h1>
+          <p class="intro-copy">A secure school workspace for administrators, teachers, bursars and parents across Kenya.</p>
+          <div class="feature-pills"><span>School updates</span><span>Fee records</span><span>Parent communication</span></div>
+        </div>
+        <form id="loginForm" class="login-card">
+          <div class="card-icon">↗</div><h2>Welcome back</h2><p class="muted">Sign in to your school account.</p>
+          <label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@school.ac.ke" required>
+          <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+          <button class="btn btn-primary full" type="submit">Sign in <span>→</span></button>
+          <p id="loginMessage" class="form-message" role="status"></p>
+          <p class="security-note">Your access is controlled by your school role and secure database permissions.</p>
+        </form>
+      </section>
+      <section id="dashboardView" class="hidden">
+        <div class="welcome-row"><div><p class="eyebrow" id="roleEyebrow">SCHOOL WORKSPACE</p><h1 id="welcomeTitle">Dashboard</h1><p class="muted" id="welcomeSub">Your school at a glance.</p></div><div class="user-chip"><span class="avatar" id="userInitials">SC</span><span><b id="userName">Account</b><small id="userRole">Member</small></span></div></div>
+        <div id="statGrid" class="stat-grid"></div>
+        <nav class="tabs" aria-label="Dashboard sections">
+          <button class="tab active" data-panel="overview">Overview</button>
+          <button class="tab" data-panel="students">Students</button>
+          <button class="tab" data-panel="fees">School fees</button>
+          <button class="tab" data-panel="announcements">Announcements</button>
+          <button class="tab" data-panel="messages">Messages</button>
+        </nav>
+        <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
+        <section id="panel-students" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Students</h2></div></div><div id="studentsContent" class="table-wrap"><p class="empty">Student records will appear here according to your permissions.</p></div></section>
+        <section id="panel-fees" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">ACCOUNTS</p><h2>Fee statements</h2></div></div><div id="feesContent" class="table-wrap"><p class="empty">Fee records will appear here according to your permissions.</p></div></section>
+        <section id="panel-announcements" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">SCHOOL COMMUNITY</p><h2>Announcements</h2></div></div><div id="announcementsContent" class="feed"></div></section>
+        <section id="panel-messages" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">COMMUNICATION</p><h2>Messages</h2></div></div><div id="messagesContent" class="feed"><p class="empty">Your secure messages will appear here.</p></div></section>
+      </section>
+    </main>
+    <footer><span>© <span id="year"></span> SchoolConnect Kenya</span><span>Secure school communication platform</span></footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
