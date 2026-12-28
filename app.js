@@ -2,6 +2,7 @@
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
 import { initStudentFees } from "./src/student-fees.js?v=20261228-editable-text-invoices-20261228-v1";
 import { initTeacherManagement } from "./src/teacher-management.js?v=20261228-teachers-dashboard-v4";
+import { initParentDashboard } from "./src/parent-dashboard.js?v=20261228-parent-assessments-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -11,6 +12,7 @@ let currentSchool = null;
 let activeSchoolContext = null;
 let studentFees = null;
 let teacherManagement = null;
+let parentDashboard = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -28,6 +30,15 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", a
     await studentFees.load();
   }
 }));
+$("parentTab")?.addEventListener("click", async () => {
+  parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
+  showPanel("parent");
+  await parentDashboard.load();
+});
+$("parentRefreshBtn")?.addEventListener("click", async () => {
+  parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
+  await parentDashboard.load();
+});
 $("teacherTab")?.addEventListener("click", async () => {
   teacherManagement ||= initTeacherManagement({ db, getProfile: getWorkspaceProfile });
   await teacherManagement.load();
@@ -178,6 +189,12 @@ async function loadWorkspace() {
   $("welcomeTitle").textContent = greeting(profile.role);
   $("welcomeSub").textContent = currentSchool ? [currentSchool.name, currentSchool.town, currentSchool.county].filter(Boolean).join(" · ") : "Manage schools and platform access.";
   await refreshDashboard();
+  $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");
+  if (profile.role === "parent") {
+    parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
+    showPanel("parent");
+    await parentDashboard.load();
+  }
   if (profile.role === "teacher") {
     $("teacherTab").textContent = "Teachers Dashboard";
     teacherManagement ||= initTeacherManagement({ db, getProfile: getWorkspaceProfile });
