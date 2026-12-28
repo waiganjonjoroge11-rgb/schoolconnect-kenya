@@ -68,7 +68,7 @@ async function signUp(event) {
   if (button) button.disabled = true;
   message.textContent = "Creating your secure SchoolConnect account…";
   try {
-    const { data, error } = await db.auth.signUp({
+    const { data, error } = await authClient.auth.signUp({
       email, password,
       options: { data: { full_name: name }, emailRedirectTo: window.location.origin + window.location.pathname }
     });
@@ -114,7 +114,7 @@ async function saveNewPassword(event) {
 }
 
 async function signOut() {
-  await Promise.all([firebaseSignOut(firebaseAuth), db.auth.signOut()]);
+  await Promise.all([firebaseSignOut(firebaseAuth), authClient.auth.signOut()]);
   currentProfile = null; currentSchool = null;
   $("dashboardView").classList.add("hidden"); $("loginView").classList.remove("hidden");
   $("signOutBtn").classList.add("hidden"); $("loginForm").reset(); $("loginMessage").textContent = "";
@@ -122,7 +122,7 @@ async function signOut() {
 
 async function loadWorkspace() {
   const firebaseUser = firebaseAuth.currentUser;
-  const supabaseSession = (await db.auth.getSession()).data.session;
+  const supabaseSession = (await authClient.auth.getSession()).data.session;
   const user = firebaseUser || supabaseSession?.user;
   if (!user) return;
   if (firebaseUser) await firebaseUser.getIdToken(true);
@@ -226,13 +226,13 @@ function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 onAuthStateChanged(firebaseAuth, async (user) => {
   if (user) await loadWorkspace();
-  else if (!(await db.auth.getSession()).data.session) {
+  else if (!(await authClient.auth.getSession()).data.session) {
     currentProfile = null; currentSchool = null;
     $("dashboardView").classList.add("hidden"); $("signOutBtn").classList.add("hidden");
     $("loginView").classList.remove("hidden");
   }
 });
-db.auth.onAuthStateChange((_event, session) => {
+authClient.auth.onAuthStateChange((_event, session) => {
   if (session?.user && !firebaseAuth.currentUser) setTimeout(() => loadWorkspace().catch(error => {
     $("loginMessage").textContent = error?.message || "Could not open your workspace.";
   }), 0);
