@@ -181,9 +181,9 @@
               <div><label for="invoiceYear">Academic year *</label><input id="invoiceYear" type="number" min="2020" max="2100" required></div>
               <div><label for="invoiceAmount">Amount due (KES) *</label><input id="invoiceAmount" type="number" min="1" step="0.01" required></div>
               <div><label for="invoiceDueDate">Payment due date</label><input id="invoiceDueDate" type="date"></div>
-              <div class="school-address"><label for="invoiceDescription">Description</label><input id="invoiceDescription" placeholder="Tuition, transport, meals, activity fees…"></div>
+              <div class="school-address"><label for="invoiceDescription">Invoice text (editable before and after issuing)</label><textarea id="invoiceDescription" rows="9" placeholder="Generate an invoice draft, then edit the wording, fee breakdown, payment instructions and notes here."></textarea><p class="muted form-help">This text is saved with the invoice. You can edit it later from the invoice list.</p></div>
             </div>
-            <div class="school-form-actions"><button id="createInvoiceBtn" class="btn btn-primary" type="submit">Create fee invoice</button><span id="feeInvoiceMessage" class="form-message" role="status"></span></div>
+            <div class="school-form-actions"><button id="generateInvoiceTextBtn" class="btn btn-quiet" type="button">Generate editable text</button><button id="createInvoiceBtn" class="btn btn-primary" type="submit">Create fee invoice</button><span id="feeInvoiceMessage" class="form-message" role="status"></span></div>
           </form>
           <form id="feePaymentForm" class="school-form hidden">
             <p class="eyebrow">RECORD A SCHOOL-RECEIVED PAYMENT</p>
