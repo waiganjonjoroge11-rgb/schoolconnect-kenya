@@ -9,10 +9,12 @@ export function initParentDashboard({ db, getProfile }) {
     const childrenHost = $("parentChildrenContent");
     const resultsHost = $("parentAssessmentContent");
     const summaryHost = $("parentSummaryCards");
+    const invoicesHost = $("parentInvoicesContent");
     if (!profile || profile.role !== "parent") return;
     if (summaryHost) summaryHost.innerHTML = '<div class="stat-card"><small>Linked children</small><strong>…</strong></div><div class="stat-card"><small>Assessments</small><strong>…</strong></div><div class="stat-card"><small>Total fee balance</small><strong>…</strong></div>';
     childrenHost.innerHTML = '<p class="empty">Loading your linked children…</p>';
     resultsHost.innerHTML = '<p class="empty">Loading assessment results…</p>';
+    if (invoicesHost) invoicesHost.innerHTML = '<p class="empty">Loading your children’s invoices…</p>';
     try {
       const { data: links, error: linkError } = await db
         .from("student_guardians")
@@ -24,6 +26,7 @@ export function initParentDashboard({ db, getProfile }) {
         if (summaryHost) summaryHost.innerHTML = '<div class="stat-card"><small>Linked children</small><strong>0</strong></div><div class="stat-card"><small>Assessments</small><strong>0</strong></div><div class="stat-card"><small>Total fee balance</small><strong>—</strong></div>';
         childrenHost.innerHTML = '<p class="empty">No children are linked to this parent account yet. Ask the school to register this email as a parent or guardian.</p>';
         resultsHost.innerHTML = '<p class="empty">Assessment results will appear here after the school links your child and the teacher records results.</p>';
+        if (invoicesHost) invoicesHost.innerHTML = '<p class="empty">No child invoices are available until the school links a child to your account.</p>';
         return;
       }
       const { data: children, error: childError } = await db
@@ -38,6 +41,7 @@ export function initParentDashboard({ db, getProfile }) {
         if (summaryHost) summaryHost.innerHTML = '<div class="stat-card"><small>Linked children</small><strong>0</strong></div><div class="stat-card"><small>Assessments</small><strong>0</strong></div><div class="stat-card"><small>Total fee balance</small><strong>—</strong></div>';
         childrenHost.innerHTML = '<p class="empty">Your linked children do not currently have active student records.</p>';
         resultsHost.innerHTML = '<p class="empty">No assessment results available.</p>';
+        if (invoicesHost) invoicesHost.innerHTML = '<p class="empty">No active linked children to show invoices for.</p>';
         return;
       }
       const classIds = [...new Set(learners.map(student => student.class_id).filter(Boolean))];
@@ -63,7 +67,7 @@ export function initParentDashboard({ db, getProfile }) {
       ).join("");
 
       const { data: invoices, error: invoiceError } = await db.from("fee_invoices")
-        .select("id,student_id,amount_due").in("student_id", learners.map(student => student.id));
+        .select("id,student_id,invoice_number,term,academic_year,amount_due,due_date,description").in("student_id", learners.map(student => student.id)).order("created_at", { ascending: false });
       if (invoiceError) throw invoiceError;
       const invoiceRows = invoices || [];
       const invoiceIds = invoiceRows.map(invoice => invoice.id);
@@ -79,6 +83,20 @@ export function initParentDashboard({ db, getProfile }) {
       const totalDue = invoiceRows.reduce((sum, invoice) => sum + Number(invoice.amount_due || 0), 0);
       const totalPaid = invoiceRows.reduce((sum, invoice) => sum + Number(paidByInvoice[invoice.id] || 0), 0);
       const balance = Math.max(0, totalDue - totalPaid);
+      const money = value => "KSh " + Number(value || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (invoicesHost) {
+        invoicesHost.innerHTML = invoiceRows.length
+          ? '<table><thead><tr><th>Invoice</th><th>Child</th><th>Term / year</th><th>Amount due</th><th>Paid</th><th>Balance</th><th>Due date</th><th>Status</th></tr></thead><tbody>' +
+            invoiceRows.map(invoice => {
+              const student = learners.find(item => item.id === invoice.student_id);
+              const due = Number(invoice.amount_due || 0);
+              const paid = Number(paidByInvoice[invoice.id] || 0);
+              const outstanding = Math.max(0, due - paid);
+              const status = outstanding <= 0 ? '<span class="fee-balance-cleared">Cleared</span>' : paid > 0 ? '<span class="fee-balance-outstanding">Part-paid</span>' : '<span class="fee-balance-outstanding">Outstanding</span>';
+              return '<tr><td><b>' + esc(invoice.invoice_number || "Invoice") + '</b>' + (invoice.description ? '<br><small>' + esc(invoice.description) + '</small>' : '') + '</td><td>' + esc(student?.full_name || "Child") + '</td><td>' + esc(invoice.term || "—") + ' ' + esc(invoice.academic_year || "") + '</td><td>' + money(due) + '</td><td>' + money(paid) + '</td><td><b class="' + (outstanding > 0 ? 'fee-balance-outstanding' : 'fee-balance-cleared') + '">' + money(outstanding) + '</b></td><td>' + esc(invoice.due_date || "—") + '</td><td>' + status + '</td></tr>';
+            }).join("") + '</tbody></table><p class="muted form-help">Only verified payments reduce the displayed balance. Pending payments are not counted until the school verifies them.</p>'
+          : '<p class="empty">The school has not issued any invoices for your linked children yet.</p>';
+      }
       
       const { data: results, error: resultError } = await db
         .from("assessment_results")
