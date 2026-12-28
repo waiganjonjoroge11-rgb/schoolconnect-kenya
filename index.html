@@ -30,10 +30,36 @@
           <div class="card-icon">↗</div><h2>Welcome back</h2><p class="muted">Sign in to your school account.</p>
           <label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" placeholder="you@school.ac.ke" required>
           <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+          <button id="forgotPasswordBtn" class="text-link" type="button">Forgot password? Set or reset it here.</button>
           <button class="btn btn-primary full" type="submit">Sign in <span>→</span></button>
           <p id="loginMessage" class="form-message" role="status"></p>
           <p class="security-note">Your access is controlled by your school role and secure database permissions.</p>
           <p id="firebaseStatus" class="security-note" aria-live="polite">Preparing Firebase services…</p>
+          <p class="auth-switch">New to SchoolConnect? <button id="showSignupBtn" class="text-link" type="button">Create your first account</button></p>
+        </form>
+      </section>
+      <section id="signupView" class="auth-layout hidden">
+        <form id="signupForm" class="login-card">
+          <div class="card-icon">SC</div><h2>Create your account</h2>
+          <p class="muted">Set your own password to get started. The first account becomes the platform administrator; later accounts require approval.</p>
+          <label for="signupName">Full name</label><input id="signupName" type="text" autocomplete="name" placeholder="Your full name" required>
+          <label for="signupEmail">Email address</label><input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <label for="signupPassword">Create password</label><input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
+          <label for="signupPasswordConfirm">Confirm password</label><input id="signupPasswordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Enter password again" required>
+          <button class="btn btn-primary full" type="submit">Create account →</button>
+          <p id="signupMessage" class="form-message" role="status"></p>
+          <p class="auth-switch">Already registered? <button id="backToLoginBtn" class="text-link" type="button">Back to sign in</button></p>
+        </form>
+      </section>
+      <section id="recoveryView" class="auth-layout hidden">
+        <form id="recoveryForm" class="login-card">
+          <div class="card-icon">🔐</div><h2>Set a new password</h2>
+          <p class="muted">Choose a password you can use to sign in.</p>
+          <label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+          <label for="newPasswordConfirm">Confirm new password</label><input id="newPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
+          <button class="btn btn-primary full" type="submit">Save password</button>
+          <p id="recoveryMessage" class="form-message" role="status"></p>
+          <button id="backFromRecoveryBtn" class="text-link" type="button">Back to sign in</button>
         </form>
       </section>
       <section id="dashboardView" class="hidden">
