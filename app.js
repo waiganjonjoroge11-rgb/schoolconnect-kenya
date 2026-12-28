@@ -1,6 +1,7 @@
 /* SchoolConnect Supabase-only authentication build v4 */
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
 import { initStudentFees } from "./src/student-fees.js?v=20261228-editable-text-invoices-20261228-v1";
+import { initTeacherManagement } from "./src/teacher-management.js?v=20261228-teacher-registration-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -9,6 +10,7 @@ let currentProfile = null;
 let currentSchool = null;
 let activeSchoolContext = null;
 let studentFees = null;
+let teacherManagement = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -26,6 +28,10 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", a
     await studentFees.load();
   }
 }));
+$("teacherTab")?.addEventListener("click", async () => {
+  teacherManagement ||= initTeacherManagement({ db, getProfile: getWorkspaceProfile });
+  await teacherManagement.load();
+});
 $("exitSchoolContextBtn")?.addEventListener("click", exitSchoolManagement);
 $("schoolForm")?.addEventListener("submit", saveSchool);
 $("cancelSchoolEditBtn")?.addEventListener("click", resetSchoolForm);
@@ -221,6 +227,7 @@ function updateSchoolContextUI() {
   if (enabled) $("schoolContextName").textContent = activeSchoolContext.name;
   $("studentsTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
   $("feesTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
+  $("teacherTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || currentProfile?.role === "teacher" || (currentProfile?.role === "super_admin" && enabled)));
 }
 async function enterSchoolManagement(school) {
   if (currentProfile?.role !== "super_admin" || !school?.id) return;
