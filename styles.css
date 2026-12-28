@@ -44,3 +44,11 @@
 .check-row input{width:18px;height:18px}
 .check-row label{margin:0}
 .school-form input[type=file]{padding:8px;height:auto}
+
+
+/* Super Admin selected-school workspace */
+.school-context-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 17px;margin:0 0 18px;background:#e9f4ee;border:1px solid #cfe3d8;border-radius:13px}
+.school-context-banner small,.school-context-banner strong{display:block}
+.school-context-banner small{font-size:10px;letter-spacing:1.2px;font-weight:800;color:#1b6654;margin-bottom:4px}
+.school-context-banner strong{font:800 16px Manrope,sans-serif;color:#123c35}
+@media(max-width:600px){.school-context-banner{align-items:stretch;flex-direction:column}.school-context-banner .btn{width:100%}}
