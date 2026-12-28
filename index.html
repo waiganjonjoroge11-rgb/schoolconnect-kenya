@@ -8,7 +8,6 @@
   <title>SchoolConnect Kenya</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
   <script>
     function openSignupScreen(){
       var login=document.getElementById("loginView");
@@ -29,7 +28,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script defer src="./app.js?v=20261228-account-diagnostics1"></script>
+  <script type="module" src="./app.js?v=20261228-firebase-auth1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
