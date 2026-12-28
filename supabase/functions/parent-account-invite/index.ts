@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
   const input=await req.json().catch(()=>null);if(!input||typeof input!=="object")return reply(400,{error:"Invalid request body."});
   const schoolId=String(input.school_id||""),name=String(input.full_name||"").trim(),email=String(input.email||"").trim().toLowerCase(),password=String(input.password||""),relationship=String(input.relationship||"Parent").trim();
   const studentIds=[...new Set(Array.isArray(input.student_ids)?input.student_ids.map(String):[])];
-  if(!schoolId||!name||name.length>180||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||studentIds.length<1||studentIds.length>50)return reply(400,{error:"Enter a parent name, valid email and select between 1 and 50 existing children."});
+  if(!schoolId||!name||name.length>180||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>128||studentIds.length<1||studentIds.length>50)return reply(400,{error:"Enter the parent name, valid email, password of at least 8 characters, and select between 1 and 50 existing children."});
   if(manager.role==="school_admin"&&manager.school_id!==schoolId)return reply(403,{error:"You can only register parents for your own school."});
   if(manager.role==="super_admin"&&manager.school_id&&manager.school_id!==schoolId)return reply(403,{error:"You can only manage the school assigned to your account."});
   const {data:school,error:schoolErr}=await admin.from("schools").select("id").eq("id",schoolId).maybeSingle();if(schoolErr||!school)return reply(404,{error:"School not found."});
@@ -29,11 +29,15 @@ Deno.serve(async(req:Request)=>{
   if(profileErr)return reply(400,{error:profileErr.message});
   if(profile&&profile.role!=="parent")return reply(409,{error:"This email already belongs to a "+profile.role.replaceAll("_"," ")+" account. Use a different parent email."});
   if(existingUser&&profile&&profile.id!==existingUser.id)return reply(409,{error:"This email belongs to an older account record that needs administrator review."});
-  let parentId=existingUser?.id||"",sent=false;
-  if(!existingUser){
-   const {data:invited,error:inviteErr}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:name,role:"parent"},redirectTo:"https://schoolconnect-kenya.web.app/?auth=invite"});
-   if(inviteErr||!invited.user)return reply(400,{error:"Could not send the parent invitation: "+(inviteErr?.message||"No account was created.")});
-   parentId=invited.user.id;sent=true;
+  let parentId=existingUser?.id||"";
+  if(existingUser){
+   if(!profile||profile.role!=="parent")return reply(409,{error:"This email already belongs to an account that is not registered as a parent."});
+   const {error:updateAuthErr}=await admin.auth.admin.updateUserById(existingUser.id,{password,email_confirm:true,user_metadata:{...existingUser.user_metadata,full_name:name,role:"parent"}});
+   if(updateAuthErr)return reply(400,{error:"Could not update the parent login credentials: "+updateAuthErr.message});
+  }else{
+   const {data:created,error:createErr}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{full_name:name,role:"parent"}});
+   if(createErr||!created.user)return reply(400,{error:"Could not create the parent login account: "+(createErr?.message||"No account was created.")});
+   parentId=created.user.id;
   }
   const {error:upsertErr}=await admin.from("profiles").upsert({id:parentId,email,role:"parent",full_name:name,active:true},{onConflict:"id"});
   if(upsertErr)return reply(500,{error:"The parent account could not be prepared: "+upsertErr.message});
