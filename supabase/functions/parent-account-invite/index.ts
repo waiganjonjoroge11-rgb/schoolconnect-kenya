@@ -1,0 +1,51 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const cors={"Access-Control-Allow-Origin":"https://schoolconnect-kenya.web.app","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return reply(405,{error:"Method not allowed"});
+ try{
+  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!anon||!service)return reply(500,{error:"Server configuration is incomplete."});
+  const authHeader=req.headers.get("Authorization")||"";if(!authHeader.startsWith("Bearer "))return reply(401,{error:"Please sign in as school management."});
+  const caller=createClient(url,anon,{global:{headers:{Authorization:authHeader}}});
+  const {data:auth,error:authErr}=await caller.auth.getUser();if(authErr||!auth.user)return reply(401,{error:"Your session is invalid. Please sign in again."});
+  const admin=createClient(url,service,{auth:{autoRefreshToken:false,persistSession:false}});
+  const {data:manager,error:managerErr}=await admin.from("profiles").select("id,role,school_id,active").eq("id",auth.user.id).maybeSingle();
+  if(managerErr||!manager||manager.active!==true||!["school_admin","super_admin"].includes(manager.role))return reply(403,{error:"Only active school management can create parent accounts."});
+  const input=await req.json().catch(()=>null);if(!input||typeof input!=="object")return reply(400,{error:"Invalid request body."});
+  const schoolId=String(input.school_id||""),name=String(input.full_name||"").trim(),email=String(input.email||"").trim().toLowerCase(),relationship=String(input.relationship||"Parent").trim();
+  const studentIds=[...new Set(Array.isArray(input.student_ids)?input.student_ids.map(String):[])];
+  if(!schoolId||!name||name.length>180||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||studentIds.length<1||studentIds.length>50)return reply(400,{error:"Enter a parent name, valid email and select between 1 and 50 existing children."});
+  if(manager.role==="school_admin"&&manager.school_id!==schoolId)return reply(403,{error:"You can only register parents for your own school."});
+  if(manager.role==="super_admin"&&manager.school_id&&manager.school_id!==schoolId)return reply(403,{error:"You can only manage the school assigned to your account."});
+  const {data:school,error:schoolErr}=await admin.from("schools").select("id").eq("id",schoolId).maybeSingle();if(schoolErr||!school)return reply(404,{error:"School not found."});
+  const {data:children,error:childrenErr}=await admin.from("students").select("id").eq("school_id",schoolId).in("id",studentIds);
+  if(childrenErr)return reply(400,{error:childrenErr.message});if(!children||children.length!==studentIds.length)return reply(400,{error:"One or more selected children do not belong to this school."});
+  const {data:users,error:usersErr}=await admin.auth.admin.listUsers({page:1,perPage:1000});if(usersErr)return reply(500,{error:"Could not check existing parent accounts: "+usersErr.message});
+  const existingUser=users.users.find(u=>u.email?.toLowerCase()===email);
+  const {data:profile,error:profileErr}=await admin.from("profiles").select("id,role,email").ilike("email",email).maybeSingle();
+  if(profileErr)return reply(400,{error:profileErr.message});
+  if(profile&&profile.role!=="parent")return reply(409,{error:"This email already belongs to a "+profile.role.replaceAll("_"," ")+" account. Use a different parent email."});
+  if(existingUser&&profile&&profile.id!==existingUser.id)return reply(409,{error:"This email belongs to an older account record that needs administrator review."});
+  let parentId=existingUser?.id||"",sent=false;
+  if(!existingUser){
+   const {data:invited,error:inviteErr}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:name,role:"parent"},redirectTo:"https://schoolconnect-kenya.web.app/?auth=invite"});
+   if(inviteErr||!invited.user)return reply(400,{error:"Could not send the parent invitation: "+(inviteErr?.message||"No account was created.")});
+   parentId=invited.user.id;sent=true;
+  }
+  const {error:upsertErr}=await admin.from("profiles").upsert({id:parentId,email,role:"parent",full_name:name,active:true},{onConflict:"id"});
+  if(upsertErr){if(sent)await admin.auth.admin.deleteUser(parentId);return reply(500,{error:"The parent account could not be prepared: "+upsertErr.message});}
+  for(const studentId of studentIds){
+   const {data:prior,error:priorErr}=await admin.from("student_guardian_invites").select("id").eq("school_id",schoolId).eq("student_id",studentId).ilike("parent_email",email).maybeSingle();
+   if(priorErr)return reply(400,{error:priorErr.message});
+   const row={school_id:schoolId,student_id:studentId,parent_email:email,relationship,created_by:manager.id};
+   const result=prior?await admin.from("student_guardian_invites").update(row).eq("id",prior.id):await admin.from("student_guardian_invites").insert(row);
+   if(result.error)return reply(400,{error:"Parent account was prepared, but a child link could not be saved: "+result.error.message});
+  }
+  const {error:syncErr}=await admin.from("profiles").update({email,role:"parent",active:true}).eq("id",parentId);
+  if(syncErr)return reply(500,{error:"Parent account was created, but child linking could not be refreshed: "+syncErr.message});
+  return reply(200,{success:true,email,parent_id:parentId,invitation_sent:sent,already_registered:!sent,linked_children:studentIds.length});
+ }catch(err){console.error("parent-account-invite failed:",err);return reply(500,{error:err instanceof Error?err.message:"Parent invitation failed unexpectedly."});}
+});
