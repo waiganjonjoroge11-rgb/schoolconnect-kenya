@@ -62,3 +62,7 @@
 .fee-balance-outstanding{display:inline-block;padding:6px 9px;border-radius:8px;background:#fde8e8;color:#a32121;font-weight:800;white-space:nowrap}.fee-balance-cleared{display:inline-block;padding:6px 9px;border-radius:8px;background:#e5f5e9;color:#176b37;font-weight:800;white-space:nowrap}.fee-balance-none{color:#7b8982;font-size:12px}
 
 .school-form textarea{width:100%;min-height:170px;border:1px solid #dce5df;border-radius:9px;padding:12px;font:inherit;line-height:1.55;background:#fff;resize:vertical}
+
+
+/* Teacher registration and student assignment */
+#teacherManagementTools h3{font:800 17px Manrope,sans-serif;color:var(--green);margin:5px 0 8px}.panel-heading h3{font:800 17px Manrope,sans-serif;color:var(--green);margin:0}.school-form select{width:100%;height:44px;border:1px solid #dce5df;border-radius:9px;padding:0 12px;font:inherit;background:#fff;color:var(--ink)}#teacherDirectoryContent{margin:10px 0 24px}#teacherAssignmentsContent{margin-top:4px}
