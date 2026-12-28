@@ -134,6 +134,19 @@
         <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
         <section id="panel-students" class="panel hidden">
           <div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Student registration</h2></div><button id="studentRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
+          <section id="classAdminTools" class="school-form hidden" aria-label="Class and grade management">
+            <p class="eyebrow">CLASS & GRADE SETUP</p>
+            <h3>Register classes or grades</h3>
+            <p class="muted form-help">Create the classes used by your school, such as PP1, PP2, Grade 1, Grade 2, Form 1 or Form 2. They will appear in the student registration list.</p>
+            <form id="classForm">
+              <div class="school-form-grid">
+                <div><label for="className">Class / grade name *</label><input id="className" required maxlength="80" placeholder="e.g. Grade 4 or Form 1"></div>
+                <div><label for="classAcademicYear">Academic year *</label><input id="classAcademicYear" type="number" required min="2020" max="2100" value="2026"></div>
+              </div>
+              <div class="school-form-actions"><button id="saveClassBtn" class="btn btn-primary" type="submit">Register class</button><span id="classFormMessage" class="form-message" role="status"></span></div>
+            </form>
+            <div id="classesContent" class="table-wrap"><p class="empty">Your registered classes will appear here.</p></div>
+          </section>
           <form id="studentForm" class="school-form hidden">
             <input id="studentEditId" type="hidden">
             <div class="school-form-grid">
