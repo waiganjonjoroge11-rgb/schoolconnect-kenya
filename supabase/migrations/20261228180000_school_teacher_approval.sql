@@ -59,3 +59,13 @@ end;
 $$;
 revoke all on function public.schoolconnect_set_teacher_active(uuid,boolean) from public;
 grant execute on function public.schoolconnect_set_teacher_active(uuid,boolean) to authenticated;
+
+drop trigger if exists schoolconnect_teacher_invite_after_profile on public.profiles;
+create trigger schoolconnect_teacher_invite_after_profile
+ after insert or update of email,role,active on public.profiles
+ for each row execute function private.schoolconnect_accept_teacher_invite();
+
+drop trigger if exists schoolconnect_promote_existing_teacher_invite on public.teacher_invites;
+create trigger schoolconnect_promote_existing_teacher_invite
+ after insert on public.teacher_invites
+ for each row execute function private.schoolconnect_promote_existing_teacher_invite();
