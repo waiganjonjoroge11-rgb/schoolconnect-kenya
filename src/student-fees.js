@@ -2,8 +2,9 @@ export function initStudentFees({db,getProfile}) {
  const $=id=>document.getElementById(id);
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const kes=v=>Number(v||0).toLocaleString("en-KE",{style:"currency",currency:"KES",maximumFractionDigits:2});
- let students=[], invoices=[], parentInvoices=[];
+ let students=[], invoices=[], parentInvoices=[], photoPreviewUrl=null;
  $("studentForm")?.addEventListener("submit",saveStudent);
+ $("studentPhoto")?.addEventListener("change",previewSelectedPhoto);
  $("studentCancelBtn")?.addEventListener("click",resetStudent);
  $("studentRefreshBtn")?.addEventListener("click",loadStudents);
  $("studentsContent")?.addEventListener("click",editStudent);
@@ -39,7 +40,7 @@ export function initStudentFees({db,getProfile}) {
   const ids=[...new Set(students.map(s=>s.class_id).filter(Boolean))];let classes={};
   if(ids.length){const {data:rows}=await db.from("classes").select("id,name").in("id",ids);(rows||[]).forEach(x=>classes[x.id]=x.name);}
   const photos=await Promise.all(students.map(async s=>{if(!s.photo_url)return "";const {data:d}=await db.storage.from("student-photos").createSignedUrl(s.photo_url,3600);return d?.signedUrl||"";}));
-  const staff=["school_admin","bursar"].includes(p.role);
+  const staff=["school_admin","bursar"].includes(p.role)||(p.role==="super_admin"&&!!p.school_id);
   host.innerHTML=students.length?'<table><thead><tr><th>Photo</th><th>Admission</th><th>Student</th><th>Class</th><th>Status</th>'+(staff?'<th></th>':'')+'</tr></thead><tbody>'+
    students.map((s,i)=>'<tr><td>'+(photos[i]?'<img class="student-thumb" src="'+esc(photos[i])+'" alt="Student photo">':'—')+'</td><td>'+esc(s.admission_no)+'</td><td><b>'+esc(s.full_name)+'</b><br><small>'+esc(s.date_of_birth||"DOB not set")+'</small></td><td>'+esc(classes[s.class_id]||"—")+'</td><td>'+(s.active?"Active":"Inactive")+'</td>'+(staff?'<td><button class="btn btn-quiet" type="button" data-student-edit="'+s.id+'">Edit</button></td>':'')+'</tr>').join("")+
    '</tbody></table>':'<p class="empty">No students registered yet. Use the form above to register a student.</p>';
@@ -49,8 +50,9 @@ export function initStudentFees({db,getProfile}) {
  async function saveStudent(e){
   e.preventDefault();const p=getProfile();if(!p?.school_id||!["school_admin","bursar","super_admin"].includes(p.role))return;
   const btn=$("saveStudentBtn"),msg=$("studentFormMessage"),edit=$("studentEditId").value;
-  const admission=$("studentAdmission").value.trim(),name=$("studentName").value.trim();
+  const admission=$("studentAdmission").value.trim(),name=$("studentName").value.trim(),file=$("studentPhoto").files?.[0];
   if(!admission||!name){msg.textContent="Admission number and student name are required.";return;}
+  if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>3*1024*1024)){msg.textContent="Use a JPG, PNG or WEBP photo up to 3 MB.";return;}
   if(!edit&&![$("parentEmail1").value,$("parentEmail2").value].some(x=>x.trim())){msg.textContent="Enter at least one parent or guardian email so the student can be linked.";return;}
   btn.disabled=true;msg.textContent="Saving student…";
   try{
@@ -58,12 +60,12 @@ export function initStudentFees({db,getProfile}) {
    let sid=edit;
    if(edit){const {error}=await db.from("students").update(row).eq("id",edit).eq("school_id",p.school_id);if(error)throw error;}
    else{const {data,error}=await db.from("students").insert(row).select("id").single();if(error)throw error;sid=data.id;}
-   const file=$("studentPhoto").files?.[0];
    if(file){
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>3*1024*1024)throw new Error("Use a JPG, PNG or WEBP photo up to 3 MB.");
+    const oldPath=edit?students.find(s=>s.id===edit)?.photo_url:null;
     const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg",path=p.school_id+"/"+sid+"/"+crypto.randomUUID()+"."+ext;
     const {error:up}=await db.storage.from("student-photos").upload(path,file,{upsert:false,contentType:file.type});if(up)throw up;
     const {error:ph}=await db.from("students").update({photo_url:path}).eq("id",sid).eq("school_id",p.school_id);if(ph)throw ph;
+    if(oldPath)await db.storage.from("student-photos").remove([oldPath]);
    }
    if(!edit){const emails=[$("parentEmail1").value,$("parentEmail2").value].map(x=>x.trim().toLowerCase()).filter(Boolean);
     for(const email of [...new Set(emails)])await inviteParent(p,sid,email,$("parentRelationship").value);}
@@ -76,13 +78,43 @@ export function initStudentFees({db,getProfile}) {
   const row={school_id:p.school_id,student_id:sid,parent_email:email,relationship:relationship||null,created_by:p.id};
   const result=old?await db.from("student_guardian_invites").update(row).eq("id",old.id):await db.from("student_guardian_invites").insert(row);if(result.error)throw result.error;
  }
- function resetStudent(){
-  $("studentForm")?.reset();$("studentEditId").value="";$("studentActive").checked=true;$("saveStudentBtn").textContent="Register student";$("parentLinkFields").classList.remove("hidden");
+ function clearPhotoPreview(){
+  if(photoPreviewUrl&&photoPreviewUrl.startsWith("blob:"))URL.revokeObjectURL(photoPreviewUrl);
+  photoPreviewUrl=null;
  }
- function editStudent(e){
+ function setPhotoPreview(url,caption){
+  const wrap=$("studentPhotoPreview"),img=$("studentPhotoPreviewImage"),note=$("studentPhotoPreviewNote");
+  if(!wrap||!img)return;
+  img.src=url||"";img.classList.toggle("hidden",!url);wrap.classList.toggle("hidden",!url);
+  if(note)note.textContent=caption||"Student photo preview";
+ }
+ function previewSelectedPhoto(){
+  const file=$("studentPhoto").files?.[0];
+  clearPhotoPreview();
+  if(!file){setPhotoPreview("","");return;}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>3*1024*1024){
+   $("studentFormMessage").textContent="Choose a JPG, PNG or WEBP image up to 3 MB.";
+   $("studentPhoto").value="";setPhotoPreview("","");return;
+  }
+  photoPreviewUrl=URL.createObjectURL(file);setPhotoPreview(photoPreviewUrl,"New photo selected — it will be saved with this student.");
+  $("studentFormMessage").textContent="";
+ }
+ async function showCurrentPhoto(path){
+  clearPhotoPreview();setPhotoPreview("","");
+  if(!path)return;
+  const {data,error}=await db.storage.from("student-photos").createSignedUrl(path,3600);
+  if(!error&&data?.signedUrl)setPhotoPreview(data.signedUrl,"Current saved photo. Choose another image to replace it.");
+ }
+ function resetStudent(){
+  $("studentForm")?.reset();$("studentEditId").value="";$("studentActive").checked=true;
+  $("saveStudentBtn").textContent="Register student";$("parentLinkFields").classList.remove("hidden");
+  clearPhotoPreview();setPhotoPreview("","");$("studentFormMessage").textContent="";
+ }
+ async function editStudent(e){
   const b=e.target.closest("[data-student-edit]");if(!b)return;const s=students.find(x=>x.id===b.dataset.studentEdit);if(!s)return;
   $("studentEditId").value=s.id;$("studentAdmission").value=s.admission_no||"";$("studentName").value=s.full_name||"";$("studentDob").value=s.date_of_birth||"";$("studentClass").value=s.class_id||"";$("studentActive").checked=!!s.active;
-  $("parentLinkFields").classList.add("hidden");$("saveStudentBtn").textContent="Save student changes";$("studentForm").scrollIntoView({behavior:"smooth"});
+  $("parentLinkFields").classList.add("hidden");$("saveStudentBtn").textContent="Save student changes";
+  await showCurrentPhoto(s.photo_url);$("studentForm").scrollIntoView({behavior:"smooth"});
  }
  async function loadFees(){
   const p=getProfile();if(!p)return;if(p.role==="parent")return loadParentFees();
