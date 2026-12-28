@@ -296,6 +296,18 @@ export function initTeacherManagement({ db, getProfile }) {
 
   $("teacherAttendanceForm")?.addEventListener("submit", saveAttendance);
   $("teacherAssessmentForm")?.addEventListener("submit", saveAssessment);
+  $("addTeacherAssessmentRow")?.addEventListener("click", () => {
+    const host = $("teacherAssessmentRows");
+    const row = document.createElement("div");
+    row.className = "teacher-assessment-row";
+    row.innerHTML = '<div class="school-form-actions"><strong>Additional assessment</strong><button class="btn btn-quiet" type="button" data-remove-assessment>Remove</button></div><label>Assessment name *</label><input class="teacher-assessment-name" required maxlength="120" placeholder="e.g. CAT 2 English"><div class="school-form-grid"><div><label>Score *</label><input class="teacher-assessment-score" type="number" min="0" step="0.01" required></div><div><label>Out of *</label><input class="teacher-assessment-max" type="number" min="0.01" step="0.01" required></div></div><label>Assessment date *</label><input class="teacher-assessment-date" type="date" required>';
+    host.appendChild(row);
+    row.querySelector(".teacher-assessment-date").value = new Date().toISOString().slice(0,10);
+  });
+  $("teacherAssessmentRows")?.addEventListener("click", e => {
+    const remove = e.target.closest("[data-remove-assessment]");
+    if (remove) remove.closest(".teacher-assessment-row")?.remove();
+  });
   let dashboardStudents=[], dashboardSubjects=[], dashboardClasses=[];
   async function loadDashboard(p){
     const host=$("teacherDashboard"); if(!host)return;
@@ -340,11 +352,27 @@ export function initTeacherManagement({ db, getProfile }) {
     btn.disabled=false;if(error){msg.textContent=error.message;return;}msg.textContent="Attendance saved."; $("teacherAttendanceNote").value="";await loadDashboard(p);
   }
   async function saveAssessment(e){
-    e.preventDefault();const p=getProfile(),msg=$("teacherAssessmentMessage"),btn=$("teacherAssessmentBtn"),student_id=$("teacherAssessmentStudent").value,score=Number($("teacherAssessmentScore").value),max_score=Number($("teacherAssessmentMax").value);
-    if(!student_id||!$("teacherAssessmentName").value.trim()||!(max_score>0)||score<0||score>max_score){msg.textContent="Enter a learner, assessment name and a valid score.";return;}
-    btn.disabled=true;msg.textContent="Saving result…";
-    const {error}=await db.from("assessment_results").insert({school_id:p.school_id,student_id,subject_id:$("teacherAssessmentSubject").value||null,assessment_name:$("teacherAssessmentName").value.trim(),score,max_score,assessment_date:$("teacherAssessmentDate").value,entered_by:p.id});
-    btn.disabled=false;if(error){msg.textContent=error.message;return;}msg.textContent="Academic result saved."; $("teacherAssessmentForm").reset();await loadDashboard(p);
+    e.preventDefault();
+    const p=getProfile(),msg=$("teacherAssessmentMessage"),btn=$("teacherAssessmentBtn"),student_id=$("teacherAssessmentStudent").value;
+    const rows=[...$("teacherAssessmentRows").querySelectorAll(".teacher-assessment-row")].map(row=>({
+      assessment_name:row.querySelector(".teacher-assessment-name").value.trim(),
+      score:Number(row.querySelector(".teacher-assessment-score").value),
+      max_score:Number(row.querySelector(".teacher-assessment-max").value),
+      assessment_date:row.querySelector(".teacher-assessment-date").value
+    }));
+    if(!student_id||!rows.length||rows.some(x=>!x.assessment_name||!x.assessment_date||!(x.max_score>0)||!Number.isFinite(x.score)||x.score<0||x.score>x.max_score)){
+      msg.textContent="Enter a learner and complete every assessment with a valid name, date and score.";return;
+    }
+    btn.disabled=true;msg.textContent="Saving "+rows.length+" assessment(s)…";
+    const payload=rows.map(x=>({...x,school_id:p.school_id,student_id,subject_id:$("teacherAssessmentSubject").value||null,entered_by:p.id}));
+    const {error}=await db.from("assessment_results").insert(payload);
+    btn.disabled=false;
+    if(error){msg.textContent=error.message;return;}
+    msg.textContent=rows.length+" assessment(s) saved successfully.";
+    $("teacherAssessmentForm").reset();
+    $("teacherAssessmentRows").innerHTML='<div class="teacher-assessment-row"><label>Assessment name *</label><input class="teacher-assessment-name" required maxlength="120" placeholder="e.g. Term 1 Mathematics"><div class="school-form-grid"><div><label>Score *</label><input class="teacher-assessment-score" type="number" min="0" step="0.01" required></div><div><label>Out of *</label><input class="teacher-assessment-max" type="number" min="0.01" step="0.01" required></div></div><label>Assessment date *</label><input class="teacher-assessment-date" type="date" required></div>';
+    $("teacherAssessmentRows").querySelector(".teacher-assessment-date").value=new Date().toISOString().slice(0,10);
+    await loadDashboard(p);
   }
 
   return { load };
