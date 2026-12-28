@@ -1,0 +1,10 @@
+{
+  "name": "SchoolConnect Kenya",
+  "short_name": "SchoolConnect",
+  "description": "A secure school community platform for Kenya.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f6",
+  "theme_color": "#123c35",
+  "icons": []
+}
