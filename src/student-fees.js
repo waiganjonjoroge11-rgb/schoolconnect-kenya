@@ -50,6 +50,7 @@ export function initStudentFees({db,getProfile}) {
   const btn=$("saveStudentBtn"),msg=$("studentFormMessage"),edit=$("studentEditId").value;
   const admission=$("studentAdmission").value.trim(),name=$("studentName").value.trim();
   if(!admission||!name){msg.textContent="Admission number and student name are required.";return;}
+  if(!edit&&![$("parentEmail1").value,$("parentEmail2").value].some(x=>x.trim())){msg.textContent="Enter at least one parent or guardian email so the student can be linked.";return;}
   btn.disabled=true;msg.textContent="Saving student…";
   try{
    const row={school_id:p.school_id,admission_no:admission,full_name:name,date_of_birth:$("studentDob").value||null,class_id:$("studentClass").value||null,active:$("studentActive").checked};
@@ -88,10 +89,10 @@ export function initStudentFees({db,getProfile}) {
   let q=db.from("fee_invoices").select("id,school_id,invoice_number,term,academic_year,amount_due,due_date,student_id").order("created_at",{ascending:false}).limit(300);if(p.school_id)q=q.eq("school_id",p.school_id);
   const {data,error}=await q;if(error){host.innerHTML='<p class="empty">Could not load invoices: '+esc(error.message)+'</p>';return;}invoices=data||[];
   const ids=[...new Set(invoices.map(i=>i.student_id))];let paid={};
-  if(ids.length){const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");(ps||[]).forEach(x=>{const k=x.invoice_id||x.student_id;paid[k]=(paid[k]||0)+Number(x.amount);});}
+  if(ids.length){const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");(ps||[]).forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});}
   const smap=Object.fromEntries(students.map(s=>[s.id,s]));
   host.innerHTML=invoices.length?'<table><thead><tr><th>Invoice</th><th>Student</th><th>Term/year</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+
-   invoices.map(i=>{const v=Number(paid[i.id]||0)+Number(paid[i.student_id]||0);return '<tr><td>'+esc(i.invoice_number)+'</td><td>'+esc(smap[i.student_id]?.full_name||i.student_id)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been created yet.</p>';
+   invoices.map(i=>{const v=Number(paid[i.id]||0);return '<tr><td>'+esc(i.invoice_number)+'</td><td>'+esc(smap[i.student_id]?.full_name||i.student_id)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been created yet.</p>';
   $("paymentInvoice").innerHTML='<option value="">Choose invoice</option>'+invoices.map(i=>'<option value="'+i.id+'">'+esc(i.invoice_number)+' · '+kes(i.amount_due)+'</option>').join("");
  }
  async function createInvoice(e){
@@ -103,8 +104,8 @@ export function initStudentFees({db,getProfile}) {
  }
  async function recordPayment(e){
   e.preventDefault();const p=getProfile(),btn=$("recordPaymentBtn");if(!p?.school_id)return;btn.disabled=true;
-  try{const sid=$("paymentStudent").value,amount=Number($("paymentAmount").value);if(!sid||!Number.isFinite(amount)||amount<=0)throw new Error("Choose a student and enter a payment amount.");
-   const {error}=await db.from("fee_payments").insert({school_id:p.school_id,student_id:sid,invoice_id:$("paymentInvoice").value||null,amount,currency:"KES",payment_method:$("paymentMethod").value,transaction_reference:$("paymentReference").value.trim()||null,receipt_url:$("paymentReceiptUrl").value.trim()||null,status:"verified",verified_by:p.id,verified_at:new Date().toISOString()});
+  try{const sid=$("paymentStudent").value,iid=$("paymentInvoice").value,amount=Number($("paymentAmount").value);if(!sid||!iid||!Number.isFinite(amount)||amount<=0)throw new Error("Choose a student, invoice and payment amount.");
+   const {error}=await db.from("fee_payments").insert({school_id:p.school_id,student_id:sid,invoice_id:iid,amount,currency:"KES",payment_method:$("paymentMethod").value,transaction_reference:$("paymentReference").value.trim()||null,receipt_url:$("paymentReceiptUrl").value.trim()||null,status:"verified",verified_by:p.id,verified_at:new Date().toISOString()});
    if(error)throw error;$("feePaymentForm").reset();$("feePaymentMessage").textContent="Payment recorded and verified. Balances recalculated.";await loadFees();
   }catch(err){$("feePaymentMessage").textContent=err?.message||"Could not record payment.";}finally{btn.disabled=false;}
  }
@@ -115,10 +116,10 @@ export function initStudentFees({db,getProfile}) {
   const ids=[...new Set((links||[]).map(x=>x.student_id))];if(!ids.length){host.innerHTML='<p class="empty">No children linked yet. Ask the school to invite your account email.</p>';parentInvoices=[];return;}
   const {data:rows,error}=await db.from("fee_invoices").select("id,school_id,student_id,invoice_number,term,academic_year,amount_due").in("student_id",ids).order("created_at",{ascending:false});
   if(error){host.innerHTML='<p class="empty">Could not load fee statements: '+esc(error.message)+'</p>';return;}parentInvoices=rows||[];
-  const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");const paid={};(ps||[]).forEach(x=>{const k=x.invoice_id||x.student_id;paid[k]=(paid[k]||0)+Number(x.amount);});
+  const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");const paid={};(ps||[]).forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});
   const {data:children}=await db.from("students").select("id,full_name,admission_no").in("id",ids);const smap=Object.fromEntries((children||[]).map(s=>[s.id,s]));
   host.innerHTML=parentInvoices.length?'<table><thead><tr><th>Child</th><th>Invoice</th><th>Term</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+
-   parentInvoices.map(i=>{const v=Number(paid[i.id]||0)+Number(paid[i.student_id]||0);return '<tr><td><b>'+esc(smap[i.student_id]?.full_name||"Student")+'</b><br><small>'+esc(smap[i.student_id]?.admission_no||"")+'</small></td><td>'+esc(i.invoice_number)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been issued for your linked children.</p>';
+   parentInvoices.map(i=>{const v=Number(paid[i.id]||0);return '<tr><td><b>'+esc(smap[i.student_id]?.full_name||"Student")+'</b><br><small>'+esc(smap[i.student_id]?.admission_no||"")+'</small></td><td>'+esc(i.invoice_number)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been issued for your linked children.</p>';
   $("parentPaymentInvoice").innerHTML='<option value="">Choose invoice</option>'+parentInvoices.map(i=>'<option value="'+i.id+'">'+esc(smap[i.student_id]?.full_name||"Student")+' · '+esc(i.invoice_number)+'</option>').join("");
  }
  async function submitParentPayment(e){
