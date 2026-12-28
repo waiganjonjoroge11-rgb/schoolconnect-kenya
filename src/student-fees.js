@@ -19,7 +19,8 @@ export function initStudentFees({db,getProfile}) {
   $("feeInvoiceForm")?.classList.toggle("hidden",!staff);
   $("feePaymentForm")?.classList.toggle("hidden",!staff);
   $("parentPaymentForm")?.classList.toggle("hidden",!parent);
-  await Promise.all([loadStudents(),loadFees()]);
+  await loadStudents();
+  await loadFees();
  }
  async function loadClasses(){
   const p=getProfile();if(!p?.school_id)return;
