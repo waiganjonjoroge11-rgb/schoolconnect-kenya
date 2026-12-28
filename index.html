@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="./app.js"></script>
+  <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -32,6 +33,7 @@
           <button class="btn btn-primary full" type="submit">Sign in <span>→</span></button>
           <p id="loginMessage" class="form-message" role="status"></p>
           <p class="security-note">Your access is controlled by your school role and secure database permissions.</p>
+          <p id="firebaseStatus" class="security-note" aria-live="polite">Preparing Firebase services…</p>
         </form>
       </section>
       <section id="dashboardView" class="hidden">
