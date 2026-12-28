@@ -1,7 +1,5 @@
 /* SchoolConnect Supabase-only authentication build v4 */
 import { authClient } from "./src/supabase-auth.js?v=20261228-auth-isolation-v5";
-import { auth as firebaseAuth } from "./src/firebase.js";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, verifyPasswordResetCode, updateProfile, sendEmailVerification, signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -28,7 +26,6 @@ async function signIn(event) {
   const email = $("email").value.trim().toLowerCase(), password = $("password").value;
   try {
     // SchoolConnect account authentication is handled by Supabase Auth.
-    if (firebaseAuth.currentUser) await firebaseSignOut(firebaseAuth);
     const { data, error } = await authClient.auth.signInWithPassword({ email, password });
     if (error) throw error;
     if (data.session) await loadWorkspace();
@@ -67,7 +64,6 @@ async function signUp(event) {
   message.textContent = "Creating your secure SchoolConnect account…";
   try {
     // Ensure a legacy Firebase session cannot override the Supabase account.
-    if (firebaseAuth.currentUser) await firebaseSignOut(firebaseAuth);
     const { data, error } = await authClient.auth.signUp({
       email, password,
       options: { data: { full_name: name }, emailRedirectTo: "https://schoolconnect-kenya.web.app/" }
@@ -113,19 +109,19 @@ async function saveNewPassword(event) {
 }
 
 async function signOut() {
-  await Promise.all([firebaseSignOut(firebaseAuth), authClient.auth.signOut()]);
+  const { error } = await authClient.auth.signOut();
+  if (error) throw error;
   currentProfile = null; currentSchool = null;
   $("dashboardView").classList.add("hidden"); $("loginView").classList.remove("hidden");
   $("signOutBtn").classList.add("hidden"); $("loginForm").reset(); $("loginMessage").textContent = "";
 }
 
 async function loadWorkspace() {
-  const firebaseUser = firebaseAuth.currentUser;
-  const supabaseSession = (await authClient.auth.getSession()).data.session;
-  const user = firebaseUser || supabaseSession?.user;
+  const { data: sessionData, error: sessionError } = await authClient.auth.getSession();
+  if (sessionError) throw sessionError;
+  const user = sessionData.session?.user;
   if (!user) return;
-  if (firebaseUser) await firebaseUser.getIdToken(true);
-  const fullName = firebaseUser?.displayName || user.user_metadata?.full_name || "";
+  const fullName = user.user_metadata?.full_name || "";
   const provision = await db.rpc("schoolconnect_ensure_firebase_profile", {
     p_full_name: fullName
   });
@@ -134,13 +130,13 @@ async function loadWorkspace() {
   if (!error) {
     let lookupQuery = db.from("profiles")
       .select("id,school_id,role,full_name,phone,avatar_url,active");
-    lookupQuery = firebaseUser ? lookupQuery.eq("firebase_uid", firebaseUser.uid) : lookupQuery.eq("id", user.id);
+    lookupQuery = lookupQuery.eq("id", user.id);
     const lookup = await lookupQuery.maybeSingle();
     profile = lookup.data;
     error = lookup.error;
   }
   if (error || !profile || !profile.active) {
-    await firebaseSignOut(firebaseAuth);
+    await authClient.auth.signOut();
     $("loginMessage").textContent = error?.message || "Your account profile is not active. Contact your school administrator.";
     return;
   }
@@ -229,7 +225,7 @@ authClient.auth.onAuthStateChange((event, session) => {
     showAuthView("recoveryView");
     return;
   }
-  if (session?.user && !firebaseAuth.currentUser && event !== "SIGNED_OUT") setTimeout(() => loadWorkspace().catch(error => {
+  if (session?.user && event !== "SIGNED_OUT") setTimeout(() => loadWorkspace().catch(error => {
     $("loginMessage").textContent = error?.message || "Could not open your workspace.";
   }), 0);
 });
@@ -247,8 +243,8 @@ async function runAccountDiagnostics() {
   if (button) button.disabled = true;
   const checks = [];
   const add = (label, ok, detail) => checks.push({label, ok, detail});
-  add("Firebase Authentication SDK", !!firebaseAuth, firebaseAuth ? "Initialized" : "Firebase Auth did not initialize.");
-  add("Supabase data client", !!db, db ? "Client created with Firebase ID-token forwarding" : "Supabase client could not be created.");
+  add("Supabase Auth client", !!authClient?.auth && typeof authClient.auth.signInWithPassword === "function", "Native Supabase email/password authentication client.");
+  add("Supabase database client", !!db, db ? "Uses the signed-in Supabase session for database requests." : "Supabase client could not be created.");
   if (db) {
     try {
       const response = await fetch(SUPABASE_URL + "/auth/v1/health", {
@@ -260,10 +256,10 @@ async function runAccountDiagnostics() {
       add("Supabase Auth server", false, error?.message || "Network request failed");
     }
     try {
-      const user = firebaseAuth.currentUser;
-      add("Firebase Authentication", true, user ? "Signed in as " + (user.email || user.uid) : "Ready; no signed-in user");
+      const { data, error } = await authClient.auth.getSession();
+      add("Supabase Auth session", !error, error ? error.message : (data.session ? "Signed in as " + (data.session.user.email || data.session.user.id) : "Ready; no signed-in user"));
     } catch (error) {
-      add("Authentication client", false, error?.message || "Could not read auth session");
+      add("Supabase Auth session", false, error?.message || "Could not read auth session");
     }
     try {
       const { error } = await db.from("profiles").select("id").limit(1);
@@ -276,7 +272,7 @@ async function runAccountDiagnostics() {
   const failed = checks.filter(x => !x.ok);
   host.innerHTML = '<h3>Account diagnostic results</h3><p><b>' + (failed.length ? failed.length + " check(s) need attention" : "Service checks completed") + '</b></p>' +
     checks.map(x => '<div class="diagnostic-row"><b>' + (x.ok ? '✓ ' : '✕ ') + esc(x.label) + '</b><p>' + esc(x.detail) + '</p></div>').join("") +
-    '<p class="muted">These checks do not create, delete or change any account. Firebase handles credentials; Supabase enforces school data permissions.</p>';
+    '<p class="muted">These checks do not create, delete or change any account. Supabase Auth handles credentials and Supabase Row Level Security protects school data.</p>';
   if (button) button.disabled = false;
 }
 
