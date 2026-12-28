@@ -175,7 +175,7 @@
             <p class="eyebrow">RECORD A SCHOOL-RECEIVED PAYMENT</p>
             <div class="school-form-grid">
               <div><label for="paymentStudent">Student *</label><select id="paymentStudent" required><option value="">Choose student</option></select></div>
-              <div><label for="paymentInvoice">Invoice (optional)</label><select id="paymentInvoice"><option value="">Choose invoice</option></select></div>
+              <div><label for="paymentInvoice">Invoice (optional)</label><select id="paymentInvoice" required><option value="">Choose invoice</option></select></div>
               <div><label for="paymentAmount">Amount received (KES) *</label><input id="paymentAmount" type="number" min="1" step="0.01" required></div>
               <div><label for="paymentMethod">Payment method</label><select id="paymentMethod"><option value="mpesa">M-Pesa</option><option value="bank">Bank</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
               <div><label for="paymentReference">M-Pesa / bank reference</label><input id="paymentReference" maxlength="120" placeholder="e.g. QWE123ABC"></div>
