@@ -4,7 +4,7 @@ import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswor
 const SUPABASE_URL = "https://zbgefxsshxcaqnemijfq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV";
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  accessToken: async () => firebaseAuth.currentUser ? await firebaseAuth.currentUser.getIdToken() : null
+  accessToken: async () => firebaseAuth.currentUser ? await firebaseAuth.currentUser.getIdToken() : (await db.auth.getSession()).data.session?.access_token || null
 });
 const $ = (id) => document.getElementById(id);
 
@@ -27,8 +27,15 @@ async function signIn(event) {
   const button = $("loginForm").querySelector("button");
   button.disabled = true;
   $("loginMessage").textContent = "Signing in securely…";
-  try { await signInWithEmailAndPassword(firebaseAuth, $("email").value.trim(), $("password").value); }
-  catch (error) { $("loginMessage").textContent = error?.message || "Unable to sign in."; }
+  const email = $("email").value.trim().toLowerCase(), password = $("password").value;
+  try {
+    try { await signInWithEmailAndPassword(firebaseAuth, email, password); }
+    catch (firebaseError) {
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(firebaseError.message + " / Supabase sign-in: " + error.message);
+      if (data.session) await loadWorkspace();
+    }
+  } catch (error) { $("loginMessage").textContent = error?.message || "Unable to sign in."; }
   finally { button.disabled = false; }
 }
 
@@ -58,37 +65,23 @@ async function signUp(event) {
   if (password.length < 8) { message.textContent = "Use a password with at least 8 characters."; return; }
   if (password !== confirm) { message.textContent = "The passwords do not match."; return; }
   if (button) button.disabled = true;
-  message.textContent = "Connecting to secure account services…";
+  message.textContent = "Creating your secure SchoolConnect account…";
   try {
-    let credential;
-    try {
-      credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
-    } catch (createError) {
-      // A previous attempt may have created the Firebase user before profile setup failed.
-      if (createError?.code !== "auth/email-already-in-use") throw createError;
-      credential = await signInWithEmailAndPassword(firebaseAuth, email, password);
-    }
-    if (!credential.user.displayName) {
-      await updateProfile(credential.user, { displayName: name });
-    }
-    message.textContent = "Firebase account verified. Setting up your SchoolConnect profile…";
-    const token = await credential.user.getIdToken(true);
-    const { data, error } = await db.rpc("schoolconnect_ensure_firebase_profile", {
-      p_full_name: name
-    }, { headers: { Authorization: "Bearer " + token } });
+    const { data, error } = await db.auth.signUp({
+      email, password,
+      options: { data: { full_name: name }, emailRedirectTo: window.location.origin + window.location.pathname }
+    });
     if (error) throw error;
-    if (!data?.id || !data?.active) {
-      throw new Error("Your account exists, but its school profile is not active. Contact the platform administrator.");
+    if (data.session) {
+      message.textContent = "Account created. Preparing your workspace…";
+      await loadWorkspace();
+    } else {
+      message.textContent = "Account created. Check your email and confirm the verification link, then return here and sign in with this email and password.";
     }
-    message.textContent = "Account created successfully. Your SchoolConnect workspace is opening…";
-    await loadWorkspace();
   } catch (error) {
-    console.error("SchoolConnect account creation failed:", error);
-    const code = error?.code ? " [" + error.code + "]" : "";
-    message.textContent = "Account setup failed" + code + ": " + (error?.message || "Please try again.");
-  } finally {
-    if (button) button.disabled = false;
-  }
+    console.error("SchoolConnect Supabase signup failed:", error);
+    message.textContent = "Signup could not finish: " + (error?.message || "Please try again.");
+  } finally { if (button) button.disabled = false; }
 }
 
 async function sendPasswordReset() {
@@ -120,18 +113,21 @@ async function saveNewPassword(event) {
 }
 
 async function signOut() {
-  await firebaseSignOut(firebaseAuth);
+  await Promise.all([firebaseSignOut(firebaseAuth), db.auth.signOut()]);
   currentProfile = null; currentSchool = null;
   $("dashboardView").classList.add("hidden"); $("loginView").classList.remove("hidden");
   $("signOutBtn").classList.add("hidden"); $("loginForm").reset(); $("loginMessage").textContent = "";
 }
 
 async function loadWorkspace() {
-  const user = firebaseAuth.currentUser;
+  const firebaseUser = firebaseAuth.currentUser;
+  const supabaseSession = (await db.auth.getSession()).data.session;
+  const user = firebaseUser || supabaseSession?.user;
   if (!user) return;
-  await user.getIdToken(true);
+  if (firebaseUser) await firebaseUser.getIdToken(true);
+  const fullName = firebaseUser?.displayName || user.user_metadata?.full_name || "";
   const provision = await db.rpc("schoolconnect_ensure_firebase_profile", {
-    p_full_name: user.displayName || ""
+    p_full_name: fullName
   });
   let profile = null;
   let error = provision.error || null;
@@ -228,11 +224,14 @@ function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 onAuthStateChanged(firebaseAuth, async (user) => {
   if (user) await loadWorkspace();
-  else {
+  else if (!(await db.auth.getSession()).data.session) {
     currentProfile = null; currentSchool = null;
     $("dashboardView").classList.add("hidden"); $("signOutBtn").classList.add("hidden");
     $("loginView").classList.remove("hidden");
   }
+});
+db.auth.onAuthStateChange(async (_event, session) => {
+  if (session?.user && !firebaseAuth.currentUser) await loadWorkspace();
 });
 const resetParams = new URLSearchParams(window.location.search);
 if (resetParams.get("mode") === "resetPassword" && resetParams.get("oobCode")) {
