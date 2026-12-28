@@ -155,8 +155,8 @@ export function initStudentFees({db,getProfile}) {
   const ids=[...new Set(invoices.map(i=>i.student_id))];let paid={};
   if(ids.length){const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");(ps||[]).forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});}
   const smap=Object.fromEntries(students.map(s=>[s.id,s]));
-  host.innerHTML=invoices.length?'<table><thead><tr><th>Invoice</th><th>Student</th><th>Term/year</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+
-   invoices.map(i=>{const v=Number(paid[i.id]||0);return '<tr><td>'+esc(i.invoice_number)+'</td><td>'+esc(smap[i.student_id]?.full_name||i.student_id)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been created yet.</p>';
+  host.innerHTML=invoices.length?'<table><thead><tr><th>Invoice</th><th>Student</th><th>Term/year</th><th>Due</th><th>Paid</th><th>Balance</th><th>Text</th></tr></thead><tbody>'+
+   invoices.map(i=>{const v=Number(paid[i.id]||0);return '<tr><td>'+esc(i.invoice_number)+'</td><td>'+esc(smap[i.student_id]?.full_name||i.student_id)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td><td><button class="btn btn-quiet" type="button" data-invoice-edit="'+i.id+'">Edit text</button></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been created yet.</p>';
   $("paymentInvoice").innerHTML='<option value="">Choose invoice</option>'+invoices.map(i=>'<option value="'+i.id+'">'+esc(i.invoice_number)+' · '+kes(i.amount_due)+'</option>').join("");
  }
  function generateInvoiceText(){
