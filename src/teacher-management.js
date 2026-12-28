@@ -9,6 +9,7 @@ export function initTeacherManagement({ db, getProfile }) {
   $("assignmentStudent")?.addEventListener("change", renderAssignedTeacherChecklist);
   $("teacherRefreshBtn")?.addEventListener("click", load);
   $("teacherAssignmentsContent")?.addEventListener("click", handleAssignmentAction);
+  $("teacherDirectoryContent")?.addEventListener("click", handleTeacherApprovalAction);
 
   async function load() {
     const p = getProfile();
@@ -167,14 +168,14 @@ export function initTeacherManagement({ db, getProfile }) {
     const inviteByTeacher = Object.fromEntries(invites.map((i, n) => [i.accepted_teacher_id, { invite: i, photo: allPhotos[n] }]).filter(([teacherId]) => !!teacherId));
     const teacherRows = teachers.map(t => {
       const linked = inviteByTeacher[t.id], photo = linked?.photo;
-      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(t.full_name) + '</b></td><td>' + esc(t.email || "—") + '</td><td>' + esc(t.phone || "—") + '</td><td>' + (t.active ? 'Active' : 'Inactive') + '</td><td>' + assignments.filter(a => a.teacher_id === t.id).length + '</td></tr>';
+      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(t.full_name) + '</b></td><td>' + esc(t.email || "—") + '</td><td>' + esc(t.phone || "—") + '</td><td><span class="status-pill ' + (t.active ? 'status-active' : 'status-pending') + '">' + (t.active ? 'Active' : 'Awaiting school approval') + '</span></td><td>' + assignments.filter(a => a.teacher_id === t.id).length + '</td><td><button class="btn ' + (t.active ? 'btn-quiet' : 'btn-primary') + '" type="button" data-teacher-activation="' + t.id + '" data-active="' + (t.active ? 'true' : 'false') + '">' + (t.active ? 'Deactivate' : 'Approve & activate') + '</button></td></tr>';
     }).join("");
     const pending = invites.filter(i => !i.accepted_teacher_id).map(i => {
       const n = invites.indexOf(i), photo = allPhotos[n];
       return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(i.full_name) + '</b></td><td>' + esc(i.email) + '</td><td>' + esc(i.phone || "—") + '</td><td colspan="2">Awaiting teacher account signup</td></tr>';
     }).join("");
     host.innerHTML = teacherRows || pending
-      ? '<table><thead><tr><th>Photo</th><th>Teacher</th><th>Email</th><th>Phone</th><th>Account status</th><th>Students linked</th></tr></thead><tbody>' + teacherRows + pending + '</tbody></table>'
+      ? '<table><thead><tr><th>Photo</th><th>Teacher</th><th>Email</th><th>Phone</th><th>Approval status</th><th>Students linked</th><th>School action</th></tr></thead><tbody>' + teacherRows + pending + '</tbody></table>'
       : '<p class="empty">No teachers registered yet. Use the form above to register your first teacher.</p>';
   }
 
@@ -210,6 +211,26 @@ export function initTeacherManagement({ db, getProfile }) {
     $("teacherAssignmentsContent").innerHTML = rows
       ? '<table><thead><tr><th>Student</th><th>Teacher</th><th>Link</th></tr></thead><tbody>' + rows + '</tbody></table>'
       : '<p class="empty">' + (manager ? 'No student-teacher links yet. Use the assignment form above.' : 'No students have been assigned to your teacher account yet.') + '</p>';
+  }
+
+  async function handleTeacherApprovalAction(e) {
+    const btn = e.target.closest("[data-teacher-activation]");
+    if (!btn) return;
+    const p = getProfile();
+    if (!p?.school_id || !(p.role === "school_admin" || p.role === "super_admin")) return;
+    const activate = btn.dataset.active !== "true";
+    btn.disabled = true;
+    try {
+      const { error } = await db.rpc("schoolconnect_set_teacher_active", {
+        target_teacher_id: btn.dataset.teacherActivation,
+        make_active: activate
+      });
+      if (error) throw error;
+      await load();
+    } catch (error) {
+      window.alert("Could not " + (activate ? "approve" : "deactivate") + " teacher: " + error.message);
+      btn.disabled = false;
+    }
   }
 
   async function handleAssignmentAction(e) {
