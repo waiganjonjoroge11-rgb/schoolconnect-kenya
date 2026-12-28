@@ -90,10 +90,6 @@ export function initTeacherManagement({ db, getProfile }) {
         ? await db.from("teacher_invites").update(row).eq("id", existing.id)
         : await db.from("teacher_invites").insert({ id: inviteId, ...row });
       if (result.error) throw result.error;
-      if (existing?.accepted_teacher_id && file) {
-        const { error: profileError } = await db.from("profiles").update({ avatar_url: photo_url }).eq("id", existing.accepted_teacher_id).eq("school_id", p.school_id);
-        if (profileError) throw profileError;
-      }
       if (uploadedPath && existing?.photo_url) await db.storage.from("teacher-photos").remove([existing.photo_url]);
       clearTeacherPhotoPreview();
       $("teacherRegisterForm").reset();
@@ -137,7 +133,7 @@ export function initTeacherManagement({ db, getProfile }) {
       const { data } = await db.storage.from("teacher-photos").createSignedUrl(i.photo_url, 3600);
       return data?.signedUrl || "";
     }));
-    const inviteByTeacher = Object.fromEntries(invites.filter(i => i.accepted_teacher_id).map((i, n) => [i.accepted_teacher_id, { invite: i, photo: allPhotos[n] }]));
+    const inviteByTeacher = Object.fromEntries(invites.map((i, n) => [i.accepted_teacher_id, { invite: i, photo: allPhotos[n] }]).filter(([teacherId]) => !!teacherId));
     const teacherRows = teachers.map(t => {
       const linked = inviteByTeacher[t.id], photo = linked?.photo;
       return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(t.full_name) + '</b></td><td>' + esc(t.email || "—") + '</td><td>' + esc(t.phone || "—") + '</td><td>' + (t.active ? 'Active' : 'Inactive') + '</td><td>' + assignments.filter(a => a.teacher_id === t.id).length + '</td></tr>';
