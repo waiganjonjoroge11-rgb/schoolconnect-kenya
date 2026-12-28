@@ -2,8 +2,9 @@ export function initStudentFees({db,getProfile}) {
  const $=id=>document.getElementById(id);
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const kes=v=>Number(v||0).toLocaleString("en-KE",{style:"currency",currency:"KES",maximumFractionDigits:2});
- let students=[], invoices=[], parentInvoices=[], photoPreviewUrl=null;
+ let students=[], invoices=[], parentInvoices=[], photoPreviewUrl=null, classes=[];
  $("studentForm")?.addEventListener("submit",saveStudent);
+ $("classForm")?.addEventListener("submit",saveClass);
  $("studentPhoto")?.addEventListener("change",previewSelectedPhoto);
  $("studentCancelBtn")?.addEventListener("click",resetStudent);
  $("studentRefreshBtn")?.addEventListener("click",loadStudents);
@@ -17,6 +18,7 @@ export function initStudentFees({db,getProfile}) {
   const staff=["school_admin","bursar"].includes(p.role)||(p.role==="super_admin"&&!!p.school_id),parent=p.role==="parent";
   ["studentAdminTools","feeAdminTools"].forEach(id=>$(id)?.classList.toggle("hidden",!staff));
   $("studentForm")?.classList.toggle("hidden",!staff);
+  $("classAdminTools")?.classList.toggle("hidden",!(p.role==="school_admin"||(p.role==="super_admin"&&!!p.school_id)));
   $("feeInvoiceForm")?.classList.toggle("hidden",!staff);
   $("feePaymentForm")?.classList.toggle("hidden",!staff);
   $("parentPaymentForm")?.classList.toggle("hidden",!parent);
@@ -27,7 +29,26 @@ export function initStudentFees({db,getProfile}) {
   const p=getProfile();if(!p?.school_id)return;
   const {data,error}=await db.from("classes").select("id,name,academic_year").eq("school_id",p.school_id).order("name");
   if(error)throw error;
-  $("studentClass").innerHTML='<option value="">Select class (optional)</option>'+(data||[]).map(c=>'<option value="'+c.id+'">'+esc(c.name)+' · '+c.academic_year+'</option>').join("");
+  classes=data||[];
+  $("studentClass").innerHTML='<option value="">Select class (optional)</option>'+classes.map(c=>'<option value="'+c.id+'">'+esc(c.name)+' · '+c.academic_year+'</option>').join("");
+  const list=$("classesContent");
+  if(list)list.innerHTML=classes.length?'<table><thead><tr><th>Class / grade</th><th>Academic year</th></tr></thead><tbody>'+classes.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+c.academic_year+'</td></tr>').join("")+'</tbody></table>':'<p class="empty">No classes registered yet. Add your first class above.</p>';
+ }
+ async function saveClass(e){
+  e.preventDefault();
+  const p=getProfile(),form=$("classForm"),msg=$("classFormMessage"),btn=$("saveClassBtn");
+  if(!p?.school_id||!(p.role==="school_admin"||(p.role==="super_admin"&&!!p.school_id))){msg.textContent="Only the school administrator can register classes.";return;}
+  const name=$("className").value.trim(),year=Number($("classAcademicYear").value);
+  if(!name||!Number.isInteger(year)||year<2020||year>2100){msg.textContent="Enter a class name and a valid academic year.";return;}
+  btn.disabled=true;msg.textContent="Registering class…";
+  try{
+   const {error}=await db.from("classes").insert({school_id:p.school_id,name,academic_year:year});
+   if(error){if(error.code==="23505")throw new Error("This class is already registered for that academic year.");throw error;}
+   form.reset();$("classAcademicYear").value=String(new Date().getFullYear());
+   msg.textContent="Class registered successfully.";
+   await loadClasses();
+  }catch(err){msg.textContent=err?.message||"Could not register class.";}
+  finally{btn.disabled=false;}
  }
  async function loadStudents(){
   const p=getProfile(),host=$("studentsContent");if(!p||!host)return;
