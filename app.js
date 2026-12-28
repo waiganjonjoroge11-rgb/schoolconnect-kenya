@@ -132,9 +132,10 @@ async function loadWorkspace() {
   let profile = null;
   let error = provision.error || null;
   if (!error) {
-    const lookup = await db.from("profiles")
-      .select("id,school_id,role,full_name,phone,avatar_url,active")
-      .eq("firebase_uid", user.uid).maybeSingle();
+    let lookupQuery = db.from("profiles")
+      .select("id,school_id,role,full_name,phone,avatar_url,active");
+    lookupQuery = firebaseUser ? lookupQuery.eq("firebase_uid", firebaseUser.uid) : lookupQuery.eq("id", user.id);
+    const lookup = await lookupQuery.maybeSingle();
     profile = lookup.data;
     error = lookup.error;
   }
@@ -230,8 +231,10 @@ onAuthStateChanged(firebaseAuth, async (user) => {
     $("loginView").classList.remove("hidden");
   }
 });
-db.auth.onAuthStateChange(async (_event, session) => {
-  if (session?.user && !firebaseAuth.currentUser) await loadWorkspace();
+db.auth.onAuthStateChange((_event, session) => {
+  if (session?.user && !firebaseAuth.currentUser) setTimeout(() => loadWorkspace().catch(error => {
+    $("loginMessage").textContent = error?.message || "Could not open your workspace.";
+  }), 0);
 });
 const resetParams = new URLSearchParams(window.location.search);
 if (resetParams.get("mode") === "resetPassword" && resetParams.get("oobCode")) {
