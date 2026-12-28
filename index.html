@@ -191,9 +191,10 @@
             <form id="teacherAssignForm" class="school-form">
               <p class="eyebrow">STUDENT ASSIGNMENT</p>
               <h3>Link a student to a teacher</h3>
+              <p class="muted form-help">Select the student first, then choose the teacher responsible for that student.</p>
               <div class="school-form-grid">
-                <div><label for="assignmentTeacher">Teacher *</label><select id="assignmentTeacher" required><option value="">Choose teacher</option></select></div>
-                <div><label for="assignmentStudent">Student *</label><select id="assignmentStudent" required><option value="">Choose student</option></select></div>
+                <div><label for="assignmentStudent">Student to assign *</label><select id="assignmentStudent" required><option value="">Choose student</option></select></div>
+                <div><label for="assignmentTeacher">Teacher to link *</label><select id="assignmentTeacher" required><option value="">Choose teacher</option></select></div>
               </div>
               <div class="school-form-actions"><button id="teacherAssignBtn" class="btn btn-primary" type="submit">Link student</button><span id="teacherAssignMessage" class="form-message" role="status"></span></div>
             </form>
