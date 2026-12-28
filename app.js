@@ -1,7 +1,7 @@
 /* SchoolConnect Supabase-only authentication build v4 */
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
 import { initStudentFees } from "./src/student-fees.js?v=20261228-editable-text-invoices-20261228-v1";
-import { initTeacherManagement } from "./src/teacher-management.js?v=20261228-teacher-dashboard-v1";
+import { initTeacherManagement } from "./src/teacher-management.js?v=20261228-teachers-dashboard-v3";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -178,6 +178,12 @@ async function loadWorkspace() {
   $("welcomeTitle").textContent = greeting(profile.role);
   $("welcomeSub").textContent = currentSchool ? [currentSchool.name, currentSchool.town, currentSchool.county].filter(Boolean).join(" · ") : "Manage schools and platform access.";
   await refreshDashboard();
+  if (profile.role === "teacher") {
+    $("teacherTab").textContent = "Teachers Dashboard";
+    teacherManagement ||= initTeacherManagement({ db, getProfile: getWorkspaceProfile });
+    showPanel("teachers");
+    await teacherManagement.load();
+  }
 }
 
 function initials(name) {
