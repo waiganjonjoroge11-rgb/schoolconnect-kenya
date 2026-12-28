@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261228-school-admin-v2"></script>
+  <script type="module" src="./app.js?v=20261228-student-fees-v1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -131,8 +131,71 @@
           <div id="schoolsContent" class="table-wrap"><p class="empty">Loading schools…</p></div>
         </section>
         <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
-        <section id="panel-students" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Students</h2></div></div><div id="studentsContent" class="table-wrap"><p class="empty">Student records will appear here according to your permissions.</p></div></section>
-        <section id="panel-fees" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">ACCOUNTS</p><h2>Fee statements</h2></div></div><div id="feesContent" class="table-wrap"><p class="empty">Fee records will appear here according to your permissions.</p></div></section>
+        <section id="panel-students" class="panel hidden">
+          <div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Student registration</h2></div><button id="studentRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
+          <form id="studentForm" class="school-form hidden">
+            <input id="studentEditId" type="hidden">
+            <div class="school-form-grid">
+              <div><label for="studentAdmission">Admission number *</label><input id="studentAdmission" required maxlength="60" placeholder="e.g. NGIA/2026/001"></div>
+              <div><label for="studentName">Student full name *</label><input id="studentName" required maxlength="180" placeholder="Full legal name"></div>
+              <div><label for="studentDob">Date of birth</label><input id="studentDob" type="date"></div>
+              <div><label for="studentClass">Class / grade</label><select id="studentClass"><option value="">Select class (optional)</option></select></div>
+              <div><label for="studentPhoto">Student passport photo (JPG, PNG or WEBP; max 3 MB)</label><input id="studentPhoto" type="file" accept="image/jpeg,image/png,image/webp"></div>
+              <div class="check-row"><input id="studentActive" type="checkbox" checked><label for="studentActive">Student is currently active</label></div>
+            </div>
+            <div id="parentLinkFields" class="parent-link-fields">
+              <p class="eyebrow">PARENT / GUARDIAN LINK</p>
+              <div class="school-form-grid">
+                <div><label for="parentEmail1">Parent / guardian email *</label><input id="parentEmail1" type="email" placeholder="parent@example.com"></div>
+                <div><label for="parentEmail2">Second parent / guardian email (optional)</label><input id="parentEmail2" type="email" placeholder="second-parent@example.com"></div>
+                <div><label for="parentRelationship">Relationship</label><select id="parentRelationship"><option value="Parent">Parent</option><option value="Mother">Mother</option><option value="Father">Father</option><option value="Guardian">Guardian</option></select></div>
+              </div>
+              <p class="muted form-help">Parents are securely linked when they sign in or register using the invited email address.</p>
+            </div>
+            <div class="school-form-actions"><button id="saveStudentBtn" class="btn btn-primary" type="submit">Register student</button><button id="studentCancelBtn" class="btn btn-quiet" type="button">Clear form</button><span id="studentFormMessage" class="form-message" role="status"></span></div>
+          </form>
+          <div id="studentsContent" class="table-wrap"><p class="empty">Student records will appear here according to your permissions.</p></div>
+        </section>
+        <section id="panel-fees" class="panel hidden">
+          <div class="panel-heading"><div><p class="eyebrow">ACCOUNTS</p><h2>School fees, payments & balances</h2></div></div>
+          <form id="feeInvoiceForm" class="school-form hidden">
+            <p class="eyebrow">ISSUE A FEE INVOICE</p>
+            <div class="school-form-grid">
+              <div><label for="invoiceStudent">Student *</label><select id="invoiceStudent" required><option value="">Choose student</option></select></div>
+              <div><label for="invoiceNumber">Invoice number</label><input id="invoiceNumber" placeholder="Auto-generated if blank"></div>
+              <div><label for="invoiceTerm">Term *</label><input id="invoiceTerm" required placeholder="Term 1"></div>
+              <div><label for="invoiceYear">Academic year *</label><input id="invoiceYear" type="number" min="2020" max="2100" required></div>
+              <div><label for="invoiceAmount">Amount due (KES) *</label><input id="invoiceAmount" type="number" min="1" step="0.01" required></div>
+              <div><label for="invoiceDueDate">Payment due date</label><input id="invoiceDueDate" type="date"></div>
+              <div class="school-address"><label for="invoiceDescription">Description</label><input id="invoiceDescription" placeholder="Tuition, transport, meals, activity fees…"></div>
+            </div>
+            <div class="school-form-actions"><button id="createInvoiceBtn" class="btn btn-primary" type="submit">Create fee invoice</button><span id="feeInvoiceMessage" class="form-message" role="status"></span></div>
+          </form>
+          <form id="feePaymentForm" class="school-form hidden">
+            <p class="eyebrow">RECORD A SCHOOL-RECEIVED PAYMENT</p>
+            <div class="school-form-grid">
+              <div><label for="paymentStudent">Student *</label><select id="paymentStudent" required><option value="">Choose student</option></select></div>
+              <div><label for="paymentInvoice">Invoice (optional)</label><select id="paymentInvoice"><option value="">Choose invoice</option></select></div>
+              <div><label for="paymentAmount">Amount received (KES) *</label><input id="paymentAmount" type="number" min="1" step="0.01" required></div>
+              <div><label for="paymentMethod">Payment method</label><select id="paymentMethod"><option value="mpesa">M-Pesa</option><option value="bank">Bank</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
+              <div><label for="paymentReference">M-Pesa / bank reference</label><input id="paymentReference" maxlength="120" placeholder="e.g. QWE123ABC"></div>
+              <div><label for="paymentReceiptUrl">Receipt URL (optional)</label><input id="paymentReceiptUrl" type="url" placeholder="https://…"></div>
+            </div>
+            <div class="school-form-actions"><button id="recordPaymentBtn" class="btn btn-primary" type="submit">Record verified payment</button><span id="feePaymentMessage" class="form-message" role="status"></span></div>
+          </form>
+          <form id="parentPaymentForm" class="school-form hidden">
+            <p class="eyebrow">SUBMIT PAYMENT FOR SCHOOL CONFIRMATION</p>
+            <div class="school-form-grid">
+              <div><label for="parentPaymentInvoice">Child / invoice *</label><select id="parentPaymentInvoice" required><option value="">Choose invoice</option></select></div>
+              <div><label for="parentPaymentAmount">Amount paid (KES) *</label><input id="parentPaymentAmount" type="number" min="1" step="0.01" required></div>
+              <div><label for="parentPaymentMethod">Payment method</label><select id="parentPaymentMethod"><option value="mpesa">M-Pesa</option><option value="bank">Bank</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
+              <div><label for="parentPaymentReference">M-Pesa / bank reference</label><input id="parentPaymentReference" maxlength="120" placeholder="Transaction code"></div>
+              <div class="school-address"><label for="parentPaymentReceiptUrl">Receipt URL (optional)</label><input id="parentPaymentReceiptUrl" type="url" placeholder="https://…"></div>
+            </div>
+            <div class="school-form-actions"><button id="submitParentPaymentBtn" class="btn btn-primary" type="submit">Submit payment for verification</button><span id="parentPaymentMessage" class="form-message" role="status"></span></div>
+          </form>
+          <div id="feesContent" class="table-wrap"><p class="empty">Fee records will appear here according to your permissions.</p></div>
+        </section>
         <section id="panel-announcements" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">SCHOOL COMMUNITY</p><h2>Announcements</h2></div></div><div id="announcementsContent" class="feed"></div></section>
         <section id="panel-messages" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">COMMUNICATION</p><h2>Messages</h2></div></div><div id="messagesContent" class="feed"><p class="empty">Your secure messages will appear here.</p></div></section>
       </section>
