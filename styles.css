@@ -60,3 +60,5 @@
 
 /* Student fee balance indicators */
 .fee-balance-outstanding{display:inline-block;padding:6px 9px;border-radius:8px;background:#fde8e8;color:#a32121;font-weight:800;white-space:nowrap}.fee-balance-cleared{display:inline-block;padding:6px 9px;border-radius:8px;background:#e5f5e9;color:#176b37;font-weight:800;white-space:nowrap}.fee-balance-none{color:#7b8982;font-size:12px}
+
+.school-form textarea{width:100%;min-height:170px;border:1px solid #dce5df;border-radius:9px;padding:12px;font:inherit;line-height:1.55;background:#fff;resize:vertical}
