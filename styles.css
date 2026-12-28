@@ -9,3 +9,12 @@
 @media(max-width:760px){.auth-layout{padding:28px 0}.auth-layout .login-card{padding:24px}}
 
 .signup-cta{margin-top:17px;padding-top:15px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:12px}.btn-outline{display:block;background:#fff;border:1.5px solid var(--green2);color:var(--green);margin-top:9px}.btn-outline:hover{background:var(--mint)}.btn:disabled{opacity:.65;cursor:wait}
+
+
+/* Account registration diagnostics */
+.diagnostic-panel{margin-top:14px;padding:14px;border:1px solid #cbd5d1;border-radius:12px;background:#f7faf8;color:#18352f;text-align:left;overflow-wrap:anywhere}
+.diagnostic-panel h3{margin:0 0 8px;font-size:1rem}
+.diagnostic-row{padding:9px 0;border-top:1px solid #dce6e1}
+.diagnostic-row b{font-size:.92rem}
+.diagnostic-row p{margin:4px 0 0;color:#435b54;font-size:.88rem;line-height:1.45}
+.diagnostic-panel .muted{font-size:.84rem;line-height:1.45}
