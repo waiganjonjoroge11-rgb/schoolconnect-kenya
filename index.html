@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261228-teacher-management-v1"></script>
+  <script type="module" src="./app.js?v=20261228-teacher-dashboard-v1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -197,6 +197,32 @@
               <div class="school-form-actions"><button id="teacherAssignBtn" class="btn btn-primary" type="submit">Link student</button><span id="teacherAssignMessage" class="form-message" role="status"></span></div>
             </form>
           </div>
+
+          <section id="teacherDashboard" class="teacher-dashboard hidden">
+            <div class="panel-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h3>My classroom dashboard</h3></div></div>
+            <p id="teacherDashboardMessage" class="muted" role="status">Your classroom overview will appear here.</p>
+            <div id="teacherDashboardStats" class="teacher-stats"></div>
+            <h3 class="teacher-section-title">My assigned learners</h3><div id="teacherLearnerCards" class="teacher-learners"></div>
+            <div class="teacher-work-grid">
+              <form id="teacherAttendanceForm" class="school-form"><p class="eyebrow">DAILY REGISTER</p><h3>Record attendance</h3>
+                <label for="teacherAttendanceStudent">Student *</label><select id="teacherAttendanceStudent" required></select>
+                <label for="teacherAttendanceDate">Date *</label><input id="teacherAttendanceDate" type="date" required>
+                <label for="teacherAttendanceStatus">Attendance status *</label><select id="teacherAttendanceStatus"><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select>
+                <label for="teacherAttendanceNote">Note (optional)</label><input id="teacherAttendanceNote" maxlength="300" placeholder="Reason or brief note">
+                <div class="school-form-actions"><button id="teacherAttendanceBtn" class="btn btn-primary" type="submit">Save attendance</button><span id="teacherAttendanceMessage" class="form-message" role="status"></span></div>
+              </form>
+              <form id="teacherAssessmentForm" class="school-form"><p class="eyebrow">ACADEMIC PERFORMANCE</p><h3>Enter assessment result</h3>
+                <label for="teacherAssessmentStudent">Student *</label><select id="teacherAssessmentStudent" required></select>
+                <label for="teacherAssessmentSubject">Subject</label><select id="teacherAssessmentSubject"><option value="">General assessment</option></select>
+                <label for="teacherAssessmentName">Assessment name *</label><input id="teacherAssessmentName" required maxlength="120" placeholder="e.g. Term 1 Mathematics">
+                <div class="school-form-grid"><div><label for="teacherAssessmentScore">Score *</label><input id="teacherAssessmentScore" type="number" min="0" step="0.01" required></div><div><label for="teacherAssessmentMax">Out of *</label><input id="teacherAssessmentMax" type="number" min="0.01" step="0.01" required></div></div>
+                <label for="teacherAssessmentDate">Assessment date *</label><input id="teacherAssessmentDate" type="date" required>
+                <div class="school-form-actions"><button id="teacherAssessmentBtn" class="btn btn-primary" type="submit">Save result</button><span id="teacherAssessmentMessage" class="form-message" role="status"></span></div>
+              </form>
+            </div>
+            <h3 class="teacher-section-title">Recent attendance</h3><div id="teacherAttendanceRecords" class="table-wrap"></div>
+            <h3 class="teacher-section-title">Recent academic results</h3><div id="teacherAssessmentRecords" class="table-wrap"></div>
+          </section>
           <div class="panel-heading"><div><p class="eyebrow">CLASSROOM ACCESS</p><h3 id="teacherMyStudentsTitle">Student-teacher links</h3></div></div>
           <div id="teacherAssignmentsContent" class="table-wrap"><p class="empty">Student assignments will appear here.</p></div>
         </section>
