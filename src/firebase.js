@@ -5,7 +5,7 @@ import { getAnalytics, isSupported } from "firebase/analytics";
 import { getMessaging, isSupported as isMessagingSupported } from "firebase/messaging";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBOGC4c4vGOUK-3yLGoa5TSrjrjB6OTy218",
+  apiKey: "AIzaSyBOGC4cV4GOUK-3yLGoa5TSrjrjB6OTy218",
   authDomain: "schoolconnect-kenya.firebaseapp.com",
   projectId: "schoolconnect-kenya",
   storageBucket: "schoolconnect-kenya.firebasestorage.app",
