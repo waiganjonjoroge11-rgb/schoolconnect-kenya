@@ -1,16 +1,13 @@
-/* SchoolConnect Kenya
-   Supabase project: zbgefxsshxcaqnemijfq
-   Only a publishable/anon key belongs in this browser file. Never add service-role keys here.
-*/
+import { createClient } from "@supabase/supabase-js";
+import { auth as firebaseAuth } from "./src/firebase.js";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, confirmPasswordReset, verifyPasswordResetCode, updateProfile, signOut as firebaseSignOut, onAuthStateChanged } from "firebase/auth";
 const SUPABASE_URL = "https://zbgefxsshxcaqnemijfq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV";
-let db = null;
-try {
-  if (window.supabase?.createClient) db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-} catch (error) {
-  console.error("Supabase initialization failed:", error);
-}
+const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  accessToken: async () => firebaseAuth.currentUser ? await firebaseAuth.currentUser.getIdToken() : null
+});
 const $ = (id) => document.getElementById(id);
+
 let currentProfile = null;
 let currentSchool = null;
 
@@ -27,20 +24,12 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", (
 
 async function signIn(event) {
   event.preventDefault();
-  if (!db) { $("loginMessage").textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
   const button = $("loginForm").querySelector("button");
   button.disabled = true;
-  $("loginMessage").textContent = "Signing in…";
-  const { error } = await db.auth.signInWithPassword({
-    email: $("email").value.trim(),
-    password: $("password").value
-  });
-  button.disabled = false;
-  if (error) {
-    $("loginMessage").textContent = error.message;
-    return;
-  }
-  await loadWorkspace();
+  $("loginMessage").textContent = "Signing in securely…";
+  try { await signInWithEmailAndPassword(firebaseAuth, $("email").value.trim(), $("password").value); }
+  catch (error) { $("loginMessage").textContent = error?.message || "Unable to sign in."; }
+  finally { button.disabled = false; }
 }
 
 function showAuthView(viewId) {
@@ -58,91 +47,71 @@ window.showAuthView = showAuthView;
 
 async function signUp(event) {
   event?.preventDefault();
-  const form = $("signupForm");
-  const message = $("signupMessage");
+  const form = $("signupForm"), message = $("signupMessage");
   const button = form?.querySelector('button[type="submit"]');
   try {
-    if (!db) { message.textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
-    const name = $("signupName").value.trim();
-    const email = $("signupEmail").value.trim().toLowerCase();
-    const password = $("signupPassword").value;
-    const confirm = $("signupPasswordConfirm").value;
+    const name = $("signupName").value.trim(), email = $("signupEmail").value.trim().toLowerCase();
+    const password = $("signupPassword").value, confirm = $("signupPasswordConfirm").value;
     if (!name || !email) { message.textContent = "Enter your full name and email address."; return; }
     if (password.length < 8) { message.textContent = "Use a password with at least 8 characters."; return; }
     if (password !== confirm) { message.textContent = "The passwords do not match."; return; }
     if (button) button.disabled = true;
-    message.textContent = "Connecting securely…";
-    const { data, error } = await db.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: name }, emailRedirectTo: window.location.origin + window.location.pathname }
-    });
+    message.textContent = "Creating your secure Firebase account…";
+    const credential = await createUserWithEmailAndPassword(firebaseAuth, email, password);
+    await updateProfile(credential.user, { displayName: name });
+    const { data, error } = await db.rpc("schoolconnect_ensure_firebase_profile", { p_full_name: name });
     if (error) throw error;
-    if (data?.user) {
-      if (data.session) {
-        message.textContent = "Account created. Opening your workspace…";
-        await loadWorkspace();
-      } else {
-        message.textContent = "Account created. Check your email (including spam) and confirm your address, then sign in. If confirmation is enabled, you must confirm before entering. The first account becomes platform administrator; later accounts await approval.";
-      }
-    } else {
-      message.textContent = "Supabase did not return an account. Please try again.";
-    }
+    if (!data?.id || !data?.active) throw new Error("Your school profile is not active. Contact the platform administrator.");
+    message.textContent = "Account created successfully. Opening your workspace…";
   } catch (error) {
-    console.error("SchoolConnect signup failed:", error);
-    message.textContent = "Account creation failed" + (error?.code ? " [" + error.code + "]" : "") + ": " + (error?.message || "Check your internet connection and try again.");
-  } finally {
-    if (button) button.disabled = false;
-  }
+    console.error("Firebase signup failed:", error);
+    message.textContent = "Account creation failed: " + (error?.message || "Please try again.");
+  } finally { if (button) button.disabled = false; }
 }
 
 async function sendPasswordReset() {
-  if (!db) { $("loginMessage").textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
   const email = $("email").value.trim();
   if (!email) { $("loginMessage").textContent = "Enter your email address first, then tap Forgot password."; return; }
-  $("loginMessage").textContent = "Sending password setup link…";
-  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-  $("loginMessage").textContent = error ? error.message : "If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.";
+  $("loginMessage").textContent = "Sending password reset link…";
+  try {
+    await sendPasswordResetEmail(firebaseAuth, email, { url: window.location.origin + window.location.pathname });
+    $("loginMessage").textContent = "If an account exists, a reset link has been sent. Check your inbox and spam folder.";
+  } catch (error) { $("loginMessage").textContent = error?.message || "Could not send reset email."; }
 }
 
 async function saveNewPassword(event) {
   event.preventDefault();
-  if (!db) { $("recoveryMessage").textContent = "Account service is temporarily unavailable. Please check your connection and reload."; return; }
-  const password = $("newPassword").value;
-  const confirm = $("newPasswordConfirm").value;
+  const password = $("newPassword").value, confirm = $("newPasswordConfirm").value;
   if (password.length < 8) { $("recoveryMessage").textContent = "Use a password with at least 8 characters."; return; }
   if (password !== confirm) { $("recoveryMessage").textContent = "The passwords do not match."; return; }
-  const button = $("recoveryForm").querySelector("button[type=submit]");
-  button.disabled = true;
-  const { error } = await db.auth.updateUser({ password });
-  button.disabled = false;
-  $("recoveryMessage").textContent = error ? error.message : "Your password has been set. You can now sign in.";
-  if (!error) {
-    await db.auth.signOut();
-    $("recoveryForm").reset();
+  const code = new URLSearchParams(window.location.search).get("oobCode");
+  if (!code) { $("recoveryMessage").textContent = "This reset link is invalid or expired. Request a new one."; return; }
+  const button = $("recoveryForm").querySelector("button[type=submit]"); button.disabled = true;
+  try {
+    await verifyPasswordResetCode(firebaseAuth, code);
+    await confirmPasswordReset(firebaseAuth, code, password);
+    $("recoveryMessage").textContent = "Your password has been updated. You can now sign in.";
+    $("recoveryForm").reset(); window.history.replaceState({}, document.title, window.location.pathname);
     setTimeout(() => showAuthView("loginView"), 1200);
-  }
+  } catch (error) { $("recoveryMessage").textContent = error?.message || "Password reset failed. Request a new link."; }
+  finally { button.disabled = false; }
 }
 
 async function signOut() {
-  await db.auth.signOut();
-  currentProfile = null;
-  currentSchool = null;
-  $("dashboardView").classList.add("hidden");
-  $("loginView").classList.remove("hidden");
-  $("signOutBtn").classList.add("hidden");
-  $("loginForm").reset();
-  $("loginMessage").textContent = "";
+  await firebaseSignOut(firebaseAuth);
+  currentProfile = null; currentSchool = null;
+  $("dashboardView").classList.add("hidden"); $("loginView").classList.remove("hidden");
+  $("signOutBtn").classList.add("hidden"); $("loginForm").reset(); $("loginMessage").textContent = "";
 }
 
 async function loadWorkspace() {
-  const { data: { user } } = await db.auth.getUser();
+  const user = firebaseAuth.currentUser;
   if (!user) return;
   const { data: profile, error } = await db.from("profiles")
     .select("id,school_id,role,full_name,phone,avatar_url,active")
-    .eq("id", user.id).maybeSingle();
+    .eq("firebase_uid", user.uid).maybeSingle();
   if (error || !profile || !profile.active) {
-    await db.auth.signOut();
+    await firebaseSignOut(firebaseAuth);
     $("loginMessage").textContent = error?.message || "Your account profile is not active. Contact your school administrator.";
     return;
   }
@@ -225,15 +194,20 @@ async function loadMessages() {
 function table(headers,rows){if(!rows.length)return empty("No records found.");return `<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-if (db) {
-  db.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_IN") loadWorkspace();
-    if (event === "PASSWORD_RECOVERY") showAuthView("recoveryView");
+onAuthStateChanged(firebaseAuth, async (user) => {
+  if (user) await loadWorkspace();
+  else {
+    currentProfile = null; currentSchool = null;
+    $("dashboardView").classList.add("hidden"); $("signOutBtn").classList.add("hidden");
+    $("loginView").classList.remove("hidden");
+  }
+});
+const resetParams = new URLSearchParams(window.location.search);
+if (resetParams.get("mode") === "resetPassword" && resetParams.get("oobCode")) {
+  showAuthView("recoveryView");
+  verifyPasswordResetCode(firebaseAuth, resetParams.get("oobCode")).catch(() => {
+    $("recoveryMessage").textContent = "This reset link is invalid or expired. Request a new one.";
   });
-  (async()=>{const {data:{session}}=await db.auth.getSession();if(session)await loadWorkspace();})();
-} else {
-  const status = $("firebaseStatus");
-  if (status) status.textContent = "Account service unavailable. Refresh the page or check your internet connection.";
 }
 
 
@@ -247,8 +221,8 @@ async function runAccountDiagnostics() {
   if (button) button.disabled = true;
   const checks = [];
   const add = (label, ok, detail) => checks.push({label, ok, detail});
-  add("Supabase browser SDK", !!window.supabase?.createClient, window.supabase?.createClient ? "Loaded" : "CDN script did not load; check internet or content blocker.");
-  add("Supabase client", !!db, db ? "Client created" : "Client could not be created. Check the SDK and public project configuration.");
+  add("Firebase Authentication SDK", !!firebaseAuth, firebaseAuth ? "Initialized" : "Firebase Auth did not initialize.");
+  add("Supabase data client", !!db, db ? "Client created with Firebase ID-token forwarding" : "Supabase client could not be created.");
   if (db) {
     try {
       const response = await fetch(SUPABASE_URL + "/auth/v1/health", {
@@ -260,8 +234,8 @@ async function runAccountDiagnostics() {
       add("Supabase Auth server", false, error?.message || "Network request failed");
     }
     try {
-      const { data, error } = await db.auth.getSession();
-      add("Authentication client", !error, error ? (error.message + (error.code ? " [" + error.code + "]" : "")) : (data?.session ? "A signed-in session exists" : "Client responds; no signed-in session"));
+      const user = firebaseAuth.currentUser;
+      add("Firebase Authentication", true, user ? "Signed in as " + (user.email || user.uid) : "Ready; no signed-in user");
     } catch (error) {
       add("Authentication client", false, error?.message || "Could not read auth session");
     }
@@ -272,11 +246,11 @@ async function runAccountDiagnostics() {
       add("Profiles database table", false, error?.message || "Could not check profiles table");
     }
   }
-  add("Firebase account registration", false, "Important: the current Create account code uses Supabase Auth, not Firebase Auth. The Firebase SDK status message only confirms Firebase SDK initialization; it does not confirm that account registration works.");
+  add("Firebase account registration", true, "Create account and sign-in use Firebase Authentication.");
   const failed = checks.filter(x => !x.ok);
   host.innerHTML = '<h3>Account diagnostic results</h3><p><b>' + (failed.length ? failed.length + " check(s) need attention" : "Service checks completed") + '</b></p>' +
     checks.map(x => '<div class="diagnostic-row"><b>' + (x.ok ? '✓ ' : '✕ ') + esc(x.label) + '</b><p>' + esc(x.detail) + '</p></div>').join("") +
-    '<p class="muted">These checks do not create, delete or change any account. If the server checks pass but signup still fails, submit Create account once and the exact provider error will appear above this report.</p>';
+    '<p class="muted">These checks do not create, delete or change any account. Firebase handles credentials; Supabase enforces school data permissions.</p>';
   if (button) button.disabled = false;
 }
 
