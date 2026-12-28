@@ -7,3 +7,5 @@
 .text-link{border:0;background:transparent;color:var(--green);font:700 13px "DM Sans";padding:8px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .auth-switch{margin:16px 0 0;text-align:center;color:var(--muted);font-size:13px}.form-message{min-height:22px;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:760px){.auth-layout{padding:28px 0}.auth-layout .login-card{padding:24px}}
+
+.signup-cta{margin-top:17px;padding-top:15px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:12px}.btn-outline{display:block;background:#fff;border:1.5px solid var(--green2);color:var(--green);margin-top:9px}.btn-outline:hover{background:var(--mint)}.btn:disabled{opacity:.65;cursor:wait}
