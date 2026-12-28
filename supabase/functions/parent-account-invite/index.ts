@@ -15,7 +15,7 @@ Deno.serve(async(req:Request)=>{
   const {data:manager,error:managerErr}=await admin.from("profiles").select("id,role,school_id,active").eq("id",auth.user.id).maybeSingle();
   if(managerErr||!manager||manager.active!==true||!["school_admin","super_admin"].includes(manager.role))return reply(403,{error:"Only active school management can create parent accounts."});
   const input=await req.json().catch(()=>null);if(!input||typeof input!=="object")return reply(400,{error:"Invalid request body."});
-  const schoolId=String(input.school_id||""),name=String(input.full_name||"").trim(),email=String(input.email||"").trim().toLowerCase(),relationship=String(input.relationship||"Parent").trim();
+  const schoolId=String(input.school_id||""),name=String(input.full_name||"").trim(),email=String(input.email||"").trim().toLowerCase(),password=String(input.password||""),relationship=String(input.relationship||"Parent").trim();
   const studentIds=[...new Set(Array.isArray(input.student_ids)?input.student_ids.map(String):[])];
   if(!schoolId||!name||name.length>180||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||studentIds.length<1||studentIds.length>50)return reply(400,{error:"Enter a parent name, valid email and select between 1 and 50 existing children."});
   if(manager.role==="school_admin"&&manager.school_id!==schoolId)return reply(403,{error:"You can only register parents for your own school."});
@@ -36,7 +36,7 @@ Deno.serve(async(req:Request)=>{
    parentId=invited.user.id;sent=true;
   }
   const {error:upsertErr}=await admin.from("profiles").upsert({id:parentId,email,role:"parent",full_name:name,active:true},{onConflict:"id"});
-  if(upsertErr){if(sent)await admin.auth.admin.deleteUser(parentId);return reply(500,{error:"The parent account could not be prepared: "+upsertErr.message});}
+  if(upsertErr)return reply(500,{error:"The parent account could not be prepared: "+upsertErr.message});
   for(const studentId of studentIds){
    const {data:prior,error:priorErr}=await admin.from("student_guardian_invites").select("id").eq("school_id",schoolId).eq("student_id",studentId).ilike("parent_email",email).maybeSingle();
    if(priorErr)return reply(400,{error:priorErr.message});
@@ -46,6 +46,6 @@ Deno.serve(async(req:Request)=>{
   }
   const {error:syncErr}=await admin.from("profiles").update({email,role:"parent",active:true}).eq("id",parentId);
   if(syncErr)return reply(500,{error:"Parent account was created, but child linking could not be refreshed: "+syncErr.message});
-  return reply(200,{success:true,email,parent_id:parentId,invitation_sent:sent,already_registered:!sent,linked_children:studentIds.length});
+  return reply(200,{success:true,email,parent_id:parentId,account_created:true,linked_children:studentIds.length});
  }catch(err){console.error("parent-account-invite failed:",err);return reply(500,{error:err instanceof Error?err.message:"Parent invitation failed unexpectedly."});}
 });
