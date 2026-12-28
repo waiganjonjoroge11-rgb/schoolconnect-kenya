@@ -38,6 +38,21 @@ export function initParentAccountManagement({ db, getProfile }) {
     host.innerHTML='<table><thead><tr><th>Parent</th><th>Email</th><th>Linked children</th><th>Status</th><th>Action</th></tr></thead><tbody>'+
       [...groups.values()].map(g=>'<tr><td><b>'+esc(g.name||"Parent / guardian")+'</b></td><td>'+esc(g.email)+'</td><td>'+esc(g.children.map(x=>x.label).join(", ")||"—")+'</td><td><span class="status-pill '+(g.status==="Linked to parent account"?"status-active":"status-pending")+'">'+esc(g.status)+'</span></td><td><button type="button" class="btn btn-quiet parent-edit-btn" data-email="'+esc(g.email)+'" data-name="'+esc(g.name)+'" data-relationship="'+esc(g.relationship)+'" data-students="'+esc(g.children.map(x=>x.id).join(","))+'">Edit</button></td></tr>').join("")+'</tbody></table>';
     host.querySelectorAll(".parent-edit-btn").forEach(btn=>btn.addEventListener("click",()=>startEdit(btn)));
+    host.querySelectorAll(".parent-delete-btn").forEach(btn=>btn.addEventListener("click",()=>deleteParent(btn)));
+  }
+
+  async function deleteParent(btn){
+    const p=getProfile(),email=btn.dataset.email||"";
+    if(!p?.school_id||!["school_admin","super_admin"].includes(p.role)||!email)return;
+    if(!window.confirm("Delete the parent registration for "+email+" from this school? Their links to this school's children will be removed. If they have no other school links, their parent login account will also be deleted."))return;
+    btn.disabled=true;const host=$("parentAccountsContent");
+    try{
+      const {data,error}=await db.functions.invoke("parent-account-delete",{body:{school_id:p.school_id,email}});
+      if(error)throw error;if(data?.error)throw new Error(data.error);
+      const msg=$("parentAccountMessage");if(msg)msg.textContent=data?.account_deleted?"Parent registration and unused login account deleted.":"Parent registration removed from this school. Other school links and login were retained.";
+      if(editingEmail.toLowerCase()===email.toLowerCase())resetEdit();
+      await load();
+    }catch(err){btn.disabled=false;const msg=$("parentAccountMessage");if(msg)msg.textContent=err?.message||"Could not delete this parent registration.";}
   }
   function startEdit(btn){
     editingEmail=btn.dataset.email||"";
