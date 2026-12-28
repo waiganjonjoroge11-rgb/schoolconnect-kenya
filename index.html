@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261228-school-admin-v1"></script>
+  <script type="module" src="./app.js?v=20261228-school-admin-v2"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -120,6 +120,10 @@
               <div><label for="schoolPhone">Phone</label><input id="schoolPhone" type="tel" maxlength="40" placeholder="+254..."></div>
               <div><label for="schoolEmail">Email</label><input id="schoolEmail" type="email" maxlength="180" placeholder="office@school.ac.ke"></div>
               <div class="school-address"><label for="schoolAddress">Address</label><input id="schoolAddress" maxlength="240" placeholder="Street / location"></div>
+            </div>
+            <div class="school-form-grid school-admin-fields">
+              <div><label for="schoolAdminEmail">School administrator login email *</label><input id="schoolAdminEmail" type="email" autocomplete="off" maxlength="180" placeholder="admin@school.ac.ke" required></div>
+              <div><label for="schoolAdminPassword">Set school administrator password *</label><input id="schoolAdminPassword" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="At least 8 characters" required><small class="muted">The administrator will use this password to sign in.</small></div>
             </div>
             <div class="school-form-actions"><button id="saveSchoolBtn" class="btn btn-primary" type="submit">Register school</button><button id="cancelSchoolEditBtn" class="btn btn-quiet hidden" type="button">Cancel edit</button><span id="schoolFormMessage" class="form-message" role="status"></span></div>
           </form>
