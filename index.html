@@ -9,14 +9,34 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="./app.js?v=20261228-createaccount1"></script>
+  <script>
+    function openSignupScreen(){
+      var login=document.getElementById("loginView");
+      var signup=document.getElementById("signupView");
+      var recovery=document.getElementById("recoveryView");
+      if(login) login.classList.add("hidden");
+      if(recovery) recovery.classList.add("hidden");
+      if(signup){
+        signup.classList.remove("hidden");
+        var name=document.getElementById("signupName");
+        if(name) setTimeout(function(){name.focus();},50);
+      }
+    }
+    function openLoginScreen(){
+      var signup=document.getElementById("signupView");
+      var login=document.getElementById("loginView");
+      if(signup) signup.classList.add("hidden");
+      if(login) login.classList.remove("hidden");
+    }
+  </script>
+  <script defer src="./app.js?v=20261228-createaccount2"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="SchoolConnect Kenya home"><span class="brand-mark">SC</span><span>SchoolConnect <b>Kenya</b></span></a>
-      <div class="top-actions"><span class="kenya-tag">KENYA</span><button id="headerCreateAccountBtn" class="btn btn-primary" type="button" onclick="window.showAuthView('signupView')">Create account</button><button id="signOutBtn" class="btn btn-quiet hidden" type="button">Sign out</button></div>
+      <div class="top-actions"><span class="kenya-tag">KENYA</span><button id="headerCreateAccountBtn" class="btn btn-primary" type="button" onclick="openSignupScreen()">Create account</button><button id="signOutBtn" class="btn btn-quiet hidden" type="button">Sign out</button></div>
     </header>
     <main>
       <section id="loginView" class="login-layout">
@@ -35,7 +55,7 @@
           <p id="loginMessage" class="form-message" role="status"></p>
           <p class="security-note">Your access is controlled by your school role and secure database permissions.</p>
           <p id="firebaseStatus" class="security-note" aria-live="polite">Preparing Firebase services…</p>
-          <div class="signup-cta"><span>New to SchoolConnect?</span><button id="showSignupBtn" class="btn btn-outline full" type="button">Create account →</button></div>
+          <div class="signup-cta"><span>New to SchoolConnect?</span><button id="showSignupBtn" class="btn btn-outline full" type="button" onclick="openSignupScreen()">Create account →</button></div>
         </form>
       </section>
       <section id="signupView" class="auth-layout hidden">
@@ -48,7 +68,7 @@
           <label for="signupPasswordConfirm">Confirm password</label><input id="signupPasswordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Enter password again" required>
           <button class="btn btn-primary full" type="submit">Create account →</button>
           <p id="signupMessage" class="form-message" role="status"></p>
-          <p class="auth-switch">Already registered? <button id="backToLoginBtn" class="text-link" type="button">Back to sign in</button></p>
+          <p class="auth-switch">Already registered? <button id="backToLoginBtn" class="text-link" type="button" onclick="openLoginScreen()">Back to sign in</button></p>
         </form>
       </section>
       <section id="recoveryView" class="auth-layout hidden">
