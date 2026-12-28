@@ -106,6 +106,7 @@
           <button id="schoolsTab" class="tab hidden" data-panel="schools">Schools</button>
           <button id="studentsTab" class="tab hidden" data-panel="students">Students</button>
           <button id="teacherTab" class="tab hidden" data-panel="teachers">Teachers Dashboard</button>
+          <button id="parentTab" class="tab hidden" data-panel="parent">My children & results</button>
           <button id="feesTab" class="tab hidden" data-panel="fees">School fees</button>
           <button class="tab" data-panel="announcements">Announcements</button>
           <button class="tab" data-panel="messages">Messages</button>
@@ -273,6 +274,13 @@
             <div class="school-form-actions"><button id="submitParentPaymentBtn" class="btn btn-primary" type="submit">Submit payment for verification</button><span id="parentPaymentMessage" class="form-message" role="status"></span></div>
           </form>
           <div id="feesContent" class="table-wrap"><p class="empty">Fee records will appear here according to your permissions.</p></div>
+        </section>
+        <section id="panel-parent" class="panel hidden">
+          <div class="panel-heading"><div><p class="eyebrow">PARENT / GUARDIAN PORTAL</p><h2>My children & assessment results</h2></div><button id="parentRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
+          <p class="muted form-help">View assessment results only for children linked to your parent or guardian account by the school.</p>
+          <div id="parentChildrenContent" class="teacher-learners"><p class="empty">Loading your linked children…</p></div>
+          <h3 class="teacher-section-title">Assessment results</h3>
+          <div id="parentAssessmentContent" class="table-wrap"><p class="empty">Assessment results will appear here.</p></div>
         </section>
         <section id="panel-announcements" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">SCHOOL COMMUNITY</p><h2>Announcements</h2></div></div><div id="announcementsContent" class="feed"></div></section>
         <section id="panel-messages" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">COMMUNICATION</p><h2>Messages</h2></div></div><div id="messagesContent" class="feed"><p class="empty">Your secure messages will appear here.</p></div></section>
