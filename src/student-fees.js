@@ -60,10 +60,17 @@ export function initStudentFees({db,getProfile}) {
   students=data||[];await loadClasses().catch(()=>{});
   const ids=[...new Set(students.map(s=>s.class_id).filter(Boolean))];let classes={};
   if(ids.length){const {data:rows}=await db.from("classes").select("id,name").in("id",ids);(rows||[]).forEach(x=>classes[x.id]=x.name);}
+  const studentIds=students.map(s=>s.id);let feeTotals={};
+  if(studentIds.length){
+   const {data:feeRows}=await db.from("fee_invoices").select("id,student_id,amount_due").in("student_id",studentIds);
+   const feeInvoices=feeRows||[],invoiceIds=feeInvoices.map(x=>x.id),paidByInvoice={};
+   if(invoiceIds.length){const {data:payments}=await db.from("fee_payments").select("invoice_id,amount").in("invoice_id",invoiceIds).eq("status","verified");(payments||[]).forEach(x=>{paidByInvoice[x.invoice_id]=(paidByInvoice[x.invoice_id]||0)+Number(x.amount||0);});}
+   feeInvoices.forEach(inv=>{const total=feeTotals[inv.student_id]||(feeTotals[inv.student_id]={due:0,paid:0});total.due+=Number(inv.amount_due||0);total.paid+=Number(paidByInvoice[inv.id]||0);});
+  }
   const photos=await Promise.all(students.map(async s=>{if(!s.photo_url)return "";const {data:d}=await db.storage.from("student-photos").createSignedUrl(s.photo_url,3600);return d?.signedUrl||"";}));
   const staff=["school_admin","bursar"].includes(p.role)||(p.role==="super_admin"&&!!p.school_id);
-  host.innerHTML=students.length?'<table><thead><tr><th>Photo</th><th>Admission</th><th>Student</th><th>Class</th><th>Status</th>'+(staff?'<th></th>':'')+'</tr></thead><tbody>'+
-   students.map((s,i)=>'<tr><td>'+(photos[i]?'<img class="student-thumb" src="'+esc(photos[i])+'" alt="Student photo">':'—')+'</td><td>'+esc(s.admission_no)+'</td><td><b>'+esc(s.full_name)+'</b><br><small>'+esc(s.date_of_birth||"DOB not set")+'</small></td><td>'+esc(classes[s.class_id]||"—")+'</td><td>'+(s.active?"Active":"Inactive")+'</td>'+(staff?'<td><button class="btn btn-quiet" type="button" data-student-edit="'+s.id+'">Edit</button></td>':'')+'</tr>').join("")+
+  host.innerHTML=students.length?'<table><thead><tr><th>Photo</th><th>Admission</th><th>Student</th><th>Class</th><th>Fee balance</th><th>Status</th>'+(staff?'<th></th>':'')+'</tr></thead><tbody>'+
+   students.map((s,i)=>{const fees=feeTotals[s.id];const balance=fees?Math.max(0,fees.due-fees.paid):null;const feeCell=balance===null?'<span class="fee-balance-none">No invoice</span>':balance>0?'<span class="fee-balance-outstanding">Outstanding · '+kes(balance)+'</span>':'<span class="fee-balance-cleared">Cleared · KSh 0.00</span>';return '<tr><td>'+(photos[i]?'<img class="student-thumb" src="'+esc(photos[i])+'" alt="Student photo">':'—')+'</td><td>'+esc(s.admission_no)+'</td><td><b>'+esc(s.full_name)+'</b><br><small>'+esc(s.date_of_birth||"DOB not set")+'</small></td><td>'+esc(classes[s.class_id]||"—")+'</td><td>'+feeCell+'</td><td>'+(s.active?"Active":"Inactive")+'</td>'+(staff?'<td><button class="btn btn-quiet" type="button" data-student-edit="'+s.id+'">Edit</button></td>':'')+'</tr>';}).join("")+
    '</tbody></table>':'<p class="empty">No students registered yet. Use the form above to register a student.</p>';
   const options='<option value="">Choose student</option>'+students.map(s=>'<option value="'+s.id+'">'+esc(s.full_name)+' · '+esc(s.admission_no)+'</option>').join("");
   ["invoiceStudent","paymentStudent"].forEach(id=>{if($(id))$(id).innerHTML=options;});
