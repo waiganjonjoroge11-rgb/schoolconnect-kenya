@@ -1,7 +1,7 @@
 export function initTeacherManagement({ db, getProfile }) {
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  let teachers = [], students = [], assignments = [], invites = [], teacherPhotoPreviewUrl = null, editingTeacherId = null;
+  let teachers = [], students = [], assignments = [], invites = [], teacherPhotoPreviewUrl = null, editingTeacherId = null, editingInviteId = null;
 
   $("teacherRegisterForm")?.addEventListener("submit", registerTeacher);
   $("teacherPhoto")?.addEventListener("change", previewTeacherPhoto);
@@ -76,7 +76,9 @@ export function initTeacherManagement({ db, getProfile }) {
     btn.disabled = true; msg.textContent = "Registering teacher…";
     let uploadedPath = null;
     try {
-      const { data: existing, error: findError } = await db.from("teacher_invites").select("id,photo_url,accepted_teacher_id").eq("school_id", p.school_id).ilike("email", email).maybeSingle();
+      const { data: existing, error: findError } = editingInviteId
+        ? await db.from("teacher_invites").select("id,photo_url,accepted_teacher_id").eq("school_id", p.school_id).eq("id", editingInviteId).maybeSingle()
+        : await db.from("teacher_invites").select("id,photo_url,accepted_teacher_id").eq("school_id", p.school_id).ilike("email", email).maybeSingle();
       if (findError) throw findError;
       const inviteId = existing?.id || crypto.randomUUID();
       let photo_url = existing?.photo_url || null;
@@ -101,6 +103,7 @@ export function initTeacherManagement({ db, getProfile }) {
       $("teacherRegisterForm").reset();
       $("teacherEmail").readOnly = false;
       editingTeacherId = null;
+      editingInviteId = null;
       $("teacherRegisterBtn").textContent = "Register teacher";
       msg.textContent = "Teacher details saved. Teacher access remains subject to school approval.";
       await load();
@@ -241,6 +244,7 @@ export function initTeacherManagement({ db, getProfile }) {
       const invite = invites.find(x => x.id === editInvite.dataset.inviteEdit);
       if (!invite) return;
       editingTeacherId = null;
+      editingInviteId = invite.id;
       $("teacherFullName").value = invite.full_name || "";
       $("teacherEmail").value = invite.email || "";
       $("teacherEmail").readOnly = false;
