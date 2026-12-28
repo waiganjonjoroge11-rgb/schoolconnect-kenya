@@ -231,14 +231,18 @@ async function saveSchool(event) {
     phone: $("schoolPhone").value.trim() || null,
     email: $("schoolEmail").value.trim().toLowerCase() || null
   };
+  const adminEmail = $("schoolAdminEmail")?.value.trim().toLowerCase();
+  const adminPassword = $("schoolAdminPassword")?.value || "";
   if (!payload.name || !payload.school_code) { message.textContent = "School name and school code are required."; return; }
-  button.disabled = true; message.textContent = id ? "Saving school changes…" : "Registering school…";
+  if (!id && (!adminEmail || adminPassword.length < 8)) { message.textContent = "Enter the school administrator login email and a password of at least 8 characters."; return; }
+  button.disabled = true; message.textContent = id ? "Saving school changes…" : "Registering school and creating its administrator account…";
   try {
-    const result = id
-      ? await db.from("schools").update(payload).eq("id", id).select("id").single()
-      : await db.from("schools").insert({...payload,status:"pending"}).select("id").single();
+    let result;
+    if (id) result = await db.from("schools").update(payload).eq("id", id).select("id").single();
+    else result = await authClient.functions.invoke("admin-register-school", { body: { school: payload, admin_email: adminEmail, admin_password: adminPassword } });
     if (result.error) throw result.error;
-    message.textContent = id ? "School details updated." : "School registered and set to Pending approval.";
+    if (result.data?.error) throw new Error(result.data.error);
+    message.textContent = id ? "School details updated." : "School registered. Administrator account created; they can sign in using the email and password you set.";
     resetSchoolForm();
     await Promise.all([loadSchools(), refreshSchoolStats()]);
   } catch (error) {
@@ -248,6 +252,10 @@ async function saveSchool(event) {
 function resetSchoolForm() {
   $("schoolForm")?.reset();
   $("schoolEditId").value = "";
+  $("schoolAdminEmail").value = "";
+  $("schoolAdminPassword").value = "";
+  $("schoolAdminEmail").required = true;
+  $("schoolAdminPassword").required = true;
   $("saveSchoolBtn").textContent = "Register school";
   $("cancelSchoolEditBtn").classList.add("hidden");
 }
@@ -267,6 +275,10 @@ async function handleSchoolAction(event) {
     $("schoolAddress").value = school.address || "";
     $("schoolPhone").value = school.phone || "";
     $("schoolEmail").value = school.email || "";
+    $("schoolAdminEmail").value = "";
+    $("schoolAdminPassword").value = "";
+    $("schoolAdminEmail").required = false;
+    $("schoolAdminPassword").required = false;
     $("saveSchoolBtn").textContent = "Save school changes";
     $("cancelSchoolEditBtn").classList.remove("hidden");
     $("schoolFormMessage").textContent = "Editing " + school.name;
