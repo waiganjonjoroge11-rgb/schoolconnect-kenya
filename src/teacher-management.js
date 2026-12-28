@@ -1,9 +1,10 @@
 export function initTeacherManagement({ db, getProfile }) {
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  let teachers = [], students = [], assignments = [], invites = [];
+  let teachers = [], students = [], assignments = [], invites = [], teacherPhotoPreviewUrl = null;
 
   $("teacherRegisterForm")?.addEventListener("submit", registerTeacher);
+  $("teacherPhoto")?.addEventListener("change", previewTeacherPhoto);
   $("teacherAssignForm")?.addEventListener("submit", assignStudent);
   $("teacherRefreshBtn")?.addEventListener("click", load);
   $("teacherAssignmentsContent")?.addEventListener("click", handleAssignmentAction);
@@ -34,7 +35,7 @@ export function initTeacherManagement({ db, getProfile }) {
       if (manager) {
         const [teacherResult, inviteResult] = await Promise.all([
           db.from("profiles").select("id,full_name,email,phone,active").eq("school_id", p.school_id).eq("role", "teacher").order("full_name"),
-          db.from("teacher_invites").select("id,email,full_name,phone,accepted_teacher_id,accepted_at").eq("school_id", p.school_id).order("created_at", { ascending: false })
+          db.from("teacher_invites").select("id,email,full_name,phone,photo_url,accepted_teacher_id,accepted_at").eq("school_id", p.school_id).order("created_at", { ascending: false })
         ]);
         if (teacherResult.error) throw teacherResult.error;
         if (inviteResult.error) throw inviteResult.error;
@@ -61,23 +62,45 @@ export function initTeacherManagement({ db, getProfile }) {
     const full_name = $("teacherFullName").value.trim();
     const email = $("teacherEmail").value.trim().toLowerCase();
     const phone = $("teacherPhone").value.trim();
+    const file = $("teacherPhoto")?.files?.[0] || null;
     if (!full_name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       msg.textContent = "Enter the teacher’s full name and a valid email address.";
       return;
     }
+    if (file && (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+      msg.textContent = "Choose a JPG, PNG or WEBP photo no larger than 10 MB.";
+      return;
+    }
     btn.disabled = true; msg.textContent = "Registering teacher…";
+    let uploadedPath = null;
     try {
-      const { data: existing, error: findError } = await db.from("teacher_invites").select("id").eq("school_id", p.school_id).ilike("email", email).maybeSingle();
+      const { data: existing, error: findError } = await db.from("teacher_invites").select("id,photo_url,accepted_teacher_id").eq("school_id", p.school_id).ilike("email", email).maybeSingle();
       if (findError) throw findError;
-      const row = { school_id: p.school_id, email, full_name, phone: phone || null, created_by: p.id, accepted_teacher_id: null, accepted_at: null };
+      const inviteId = existing?.id || crypto.randomUUID();
+      let photo_url = existing?.photo_url || null;
+      if (file) {
+        const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+        uploadedPath = p.school_id + "/" + inviteId + "/" + crypto.randomUUID() + "." + ext;
+        const { error: uploadError } = await db.storage.from("teacher-photos").upload(uploadedPath, file, { upsert: false, contentType: file.type });
+        if (uploadError) throw uploadError;
+        photo_url = uploadedPath;
+      }
+      const row = { school_id: p.school_id, email, full_name, phone: phone || null, photo_url, created_by: p.id };
       const result = existing
         ? await db.from("teacher_invites").update(row).eq("id", existing.id)
-        : await db.from("teacher_invites").insert(row);
+        : await db.from("teacher_invites").insert({ id: inviteId, ...row });
       if (result.error) throw result.error;
+      if (existing?.accepted_teacher_id && file) {
+        const { error: profileError } = await db.from("profiles").update({ avatar_url: photo_url }).eq("id", existing.accepted_teacher_id).eq("school_id", p.school_id);
+        if (profileError) throw profileError;
+      }
+      if (uploadedPath && existing?.photo_url) await db.storage.from("teacher-photos").remove([existing.photo_url]);
+      clearTeacherPhotoPreview();
       $("teacherRegisterForm").reset();
-      msg.textContent = "Teacher registered. Ask them to create a SchoolConnect account using this exact email address; their teacher access will activate automatically.";
+      msg.textContent = "Teacher registered with photo. Ask them to create a SchoolConnect account using this exact email address; their teacher access will activate automatically.";
       await load();
     } catch (error) {
+      if (uploadedPath) await db.storage.from("teacher-photos").remove([uploadedPath]);
       msg.textContent = error.message || "Could not register teacher.";
     } finally { btn.disabled = false; }
   }
@@ -107,13 +130,47 @@ export function initTeacherManagement({ db, getProfile }) {
       students.map(s => '<option value="' + s.id + '">' + esc(s.full_name) + ' · ' + esc(s.admission_no) + '</option>').join("");
   }
 
-  function renderTeacherDirectory() {
+  async function renderTeacherDirectory() {
     const host = $("teacherDirectoryContent");
-    const teacherRows = teachers.map(t => '<tr><td><b>' + esc(t.full_name) + '</b></td><td>' + esc(t.email || "—") + '</td><td>' + esc(t.phone || "—") + '</td><td>' + (t.active ? 'Active' : 'Inactive') + '</td><td>' + assignments.filter(a => a.teacher_id === t.id).length + '</td></tr>').join("");
-    const pending = invites.filter(i => !i.accepted_teacher_id).map(i => '<tr><td><b>' + esc(i.full_name) + '</b></td><td>' + esc(i.email) + '</td><td>' + esc(i.phone || "—") + '</td><td colspan="2">Awaiting teacher account signup</td></tr>').join("");
+    const allPhotos = await Promise.all(invites.map(async i => {
+      if (!i.photo_url) return "";
+      const { data } = await db.storage.from("teacher-photos").createSignedUrl(i.photo_url, 3600);
+      return data?.signedUrl || "";
+    }));
+    const inviteByTeacher = Object.fromEntries(invites.filter(i => i.accepted_teacher_id).map((i, n) => [i.accepted_teacher_id, { invite: i, photo: allPhotos[n] }]));
+    const teacherRows = teachers.map(t => {
+      const linked = inviteByTeacher[t.id], photo = linked?.photo;
+      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(t.full_name) + '</b></td><td>' + esc(t.email || "—") + '</td><td>' + esc(t.phone || "—") + '</td><td>' + (t.active ? 'Active' : 'Inactive') + '</td><td>' + assignments.filter(a => a.teacher_id === t.id).length + '</td></tr>';
+    }).join("");
+    const pending = invites.filter(i => !i.accepted_teacher_id).map(i => {
+      const n = invites.indexOf(i), photo = allPhotos[n];
+      return '<tr><td>' + (photo ? '<img class="teacher-photo-thumb" src="' + esc(photo) + '" alt="Teacher photo">' : '<span class="teacher-photo-placeholder">T</span>') + '</td><td><b>' + esc(i.full_name) + '</b></td><td>' + esc(i.email) + '</td><td>' + esc(i.phone || "—") + '</td><td colspan="2">Awaiting teacher account signup</td></tr>';
+    }).join("");
     host.innerHTML = teacherRows || pending
-      ? '<table><thead><tr><th>Teacher</th><th>Email</th><th>Phone</th><th>Account status</th><th>Students linked</th></tr></thead><tbody>' + teacherRows + pending + '</tbody></table>'
+      ? '<table><thead><tr><th>Photo</th><th>Teacher</th><th>Email</th><th>Phone</th><th>Account status</th><th>Students linked</th></tr></thead><tbody>' + teacherRows + pending + '</tbody></table>'
       : '<p class="empty">No teachers registered yet. Use the form above to register your first teacher.</p>';
+  }
+
+  function previewTeacherPhoto() {
+    const file = $("teacherPhoto")?.files?.[0], msg = $("teacherRegisterMessage");
+    clearTeacherPhotoPreview();
+    if (!file) return;
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      msg.textContent = "Choose a JPG, PNG or WEBP photo no larger than 10 MB.";
+      $("teacherPhoto").value = "";
+      return;
+    }
+    teacherPhotoPreviewUrl = URL.createObjectURL(file);
+    $("teacherPhotoPreviewImage").src = teacherPhotoPreviewUrl;
+    $("teacherPhotoPreview").classList.remove("hidden");
+    $("teacherPhotoPreviewNote").textContent = file.name + " · " + (file.size / 1024 / 1024).toFixed(1) + " MB";
+    msg.textContent = "";
+  }
+  function clearTeacherPhotoPreview() {
+    if (teacherPhotoPreviewUrl) URL.revokeObjectURL(teacherPhotoPreviewUrl);
+    teacherPhotoPreviewUrl = null;
+    $("teacherPhotoPreview")?.classList.add("hidden");
+    if ($("teacherPhotoPreviewImage")) $("teacherPhotoPreviewImage").removeAttribute("src");
   }
 
   function renderAssignments(manager, p) {
