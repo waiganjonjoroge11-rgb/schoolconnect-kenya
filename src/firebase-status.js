@@ -19,7 +19,7 @@ async function reportFirebaseReadiness() {
   } catch (error) {
     console.error("Firebase initialization issue:", error);
     if (statusElement) {
-      statusElement.textContent = "Firebase initialization needs attention. Existing school sign-in remains separate.";
+      statusElement.textContent = "Firebase initialization needs attention. Firebase Authentication is active; Supabase provides protected school records.";
     }
   }
 }
