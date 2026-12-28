@@ -105,6 +105,7 @@
           <button class="tab active" data-panel="overview">Overview</button>
           <button id="schoolsTab" class="tab hidden" data-panel="schools">Schools</button>
           <button id="studentsTab" class="tab hidden" data-panel="students">Students</button>
+          <button id="teacherTab" class="tab hidden" data-panel="teachers">Teachers</button>
           <button id="feesTab" class="tab hidden" data-panel="fees">School fees</button>
           <button class="tab" data-panel="announcements">Announcements</button>
           <button class="tab" data-panel="messages">Messages</button>
@@ -169,6 +170,35 @@
             <div class="school-form-actions"><button id="saveStudentBtn" class="btn btn-primary" type="submit">Register student</button><button id="studentCancelBtn" class="btn btn-quiet" type="button">Clear form</button><span id="studentFormMessage" class="form-message" role="status"></span></div>
           </form>
           <div id="studentsContent" class="table-wrap"><p class="empty">Student records will appear here according to your permissions.</p></div>
+        </section>
+        <section id="panel-teachers" class="panel hidden">
+          <div class="panel-heading"><div><p class="eyebrow">STAFF & LEARNER LINKS</p><h2>Teacher management</h2></div><button id="teacherRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
+          <div id="teacherManagementTools">
+            <form id="teacherRegisterForm" class="school-form">
+              <p class="eyebrow">TEACHER REGISTRATION</p>
+              <h3>Register a teacher</h3>
+              <p class="muted form-help">Register the teacher’s name and email. They must create their SchoolConnect account using this same email address to activate teacher access.</p>
+              <div class="school-form-grid">
+                <div><label for="teacherFullName">Teacher full name *</label><input id="teacherFullName" required maxlength="180" placeholder="Teacher full name"></div>
+                <div><label for="teacherEmail">Teacher email address *</label><input id="teacherEmail" type="email" required maxlength="180" placeholder="teacher@school.ac.ke"></div>
+                <div><label for="teacherPhone">Phone number</label><input id="teacherPhone" type="tel" maxlength="40" placeholder="+254…"></div>
+              </div>
+              <div class="school-form-actions"><button id="teacherRegisterBtn" class="btn btn-primary" type="submit">Register teacher</button><span id="teacherRegisterMessage" class="form-message" role="status"></span></div>
+            </form>
+            <div class="panel-heading"><div><p class="eyebrow">TEACHER DIRECTORY</p><h3>Registered teachers</h3></div></div>
+            <div id="teacherDirectoryContent" class="table-wrap"><p class="empty">Registered teachers will appear here.</p></div>
+            <form id="teacherAssignForm" class="school-form">
+              <p class="eyebrow">STUDENT ASSIGNMENT</p>
+              <h3>Link a student to a teacher</h3>
+              <div class="school-form-grid">
+                <div><label for="assignmentTeacher">Teacher *</label><select id="assignmentTeacher" required><option value="">Choose teacher</option></select></div>
+                <div><label for="assignmentStudent">Student *</label><select id="assignmentStudent" required><option value="">Choose student</option></select></div>
+              </div>
+              <div class="school-form-actions"><button id="teacherAssignBtn" class="btn btn-primary" type="submit">Link student</button><span id="teacherAssignMessage" class="form-message" role="status"></span></div>
+            </form>
+          </div>
+          <div class="panel-heading"><div><p class="eyebrow">CLASSROOM ACCESS</p><h3 id="teacherMyStudentsTitle">Student-teacher links</h3></div></div>
+          <div id="teacherAssignmentsContent" class="table-wrap"><p class="empty">Student assignments will appear here.</p></div>
         </section>
         <section id="panel-fees" class="panel hidden">
           <div class="panel-heading"><div><p class="eyebrow">ACCOUNTS</p><h2>School fees, payments & balances</h2></div></div>
