@@ -120,3 +120,12 @@
 .student-ebook-external{display:flex;align-items:flex-start;gap:16px;margin-top:14px;padding:20px;border:1px solid var(--line);border-radius:12px;background:#f4f8f6}.student-ebook-icon{font-size:38px;line-height:1}.student-ebook-external p{margin:6px 0 14px;color:var(--muted)}
 
 .teacher-activity-monitor{margin:22px 0 30px;padding:18px;border:1px solid var(--line);border-radius:15px;background:#fff}.teacher-activity-section{margin:22px 0}.teacher-activity-section h3{font:800 16px Manrope,sans-serif;color:var(--green);margin:0 0 12px}.teacher-activity-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:11px}.teacher-activity-item{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fbfcfb;min-width:0}.teacher-activity-item strong{display:block;color:var(--green);margin:8px 0}.teacher-activity-item p{font-size:12px;color:var(--muted);margin:5px 0;overflow-wrap:anywhere}.teacher-activity-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.teacher-activity-top small{font-size:10px;color:var(--muted);text-align:right}.teacher-activity-kind{font-size:10px;font-weight:800;letter-spacing:.7px;color:var(--green2);background:var(--mint);padding:5px 8px;border-radius:20px}.teacher-activity-item a{display:inline-block;margin-top:8px;color:var(--green2);font-size:12px;font-weight:700}@media(max-width:600px){.teacher-activity-monitor{padding:13px}.teacher-activity-top{align-items:flex-start;flex-direction:column}}
+
+/* School notifications */
+.notification-panel{margin-bottom:26px;padding:18px;border:1px solid var(--line,#dbe5e1);border-radius:16px;background:var(--surface,#fff)}
+.notification-heading{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.notification-new{font-size:10px;font-weight:800;letter-spacing:.06em;color:#176b4b;background:#e5f5ec;border-radius:999px;padding:4px 8px}
+.notification-item.is-unread{border-left:3px solid #24845d;padding-left:12px}
+.notification-item.is-read{opacity:.82}
+.notification-read-btn{margin-top:8px;font-size:12px;padding:6px 10px}
+#schoolNotificationForm{margin-bottom:24px}
