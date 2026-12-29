@@ -225,6 +225,25 @@
             <p id="teacherDashboardMessage" class="muted" role="status">Your classroom overview will appear here.</p>
             <div id="teacherDashboardStats" class="teacher-stats"></div>
             <h3 class="teacher-section-title">My assigned learners</h3><div id="teacherLearnerCards" class="teacher-learners"></div><h3 class="teacher-section-title">Complete list of linked students</h3><p class="muted form-help">All active students linked directly to your teacher account or through your assigned classes.</p><div id="teacherLearnerList" class="table-wrap"><p class="empty">Loading linked students…</p></div>
+
+            <section class="teacher-lesson-planner">
+              <p class="eyebrow">UPCOMING CLASS</p><h3>Plan your next lesson</h3>
+              <p class="muted form-help">Choose an assigned subject and class, then set the day and time you will teach it.</p>
+              <form id="teacherLessonPlanForm" class="school-form">
+                <div class="school-form-grid">
+                  <div><label for="teacherLessonSubject">Next subject *</label><select id="teacherLessonSubject" required><option value="">Choose subject</option></select></div>
+                  <div><label for="teacherLessonClass">Class / grade *</label><select id="teacherLessonClass" required><option value="">Choose class</option></select></div>
+                  <div><label for="teacherLessonDate">Teaching day and date *</label><input id="teacherLessonDate" type="date" required></div>
+                  <div><label for="teacherLessonStart">Starting time *</label><input id="teacherLessonStart" type="time" required></div>
+                  <div><label for="teacherLessonEnd">Finishing time *</label><input id="teacherLessonEnd" type="time" required></div>
+                  <div><label for="teacherLessonTopic">Lesson topic</label><input id="teacherLessonTopic" maxlength="180" placeholder="e.g. Fractions"></div>
+                  <div class="school-address"><label for="teacherLessonNotes">Lesson notes (optional)</label><input id="teacherLessonNotes" maxlength="500" placeholder="What learners should prepare or bring"></div>
+                </div>
+                <div class="school-form-actions"><button id="teacherLessonPlanBtn" class="btn btn-primary" type="submit">Save next lesson</button><button id="teacherLessonPlanCancelBtn" class="btn btn-quiet hidden" type="button">Cancel edit</button><span id="teacherLessonPlanMessage" class="form-message" role="status"></span></div>
+              </form>
+              <h3 class="teacher-section-title">My upcoming lessons</h3>
+              <div id="teacherScheduleContent" class="table-wrap"><p class="empty">Your planned lessons will appear here.</p></div>
+            </section>
             <div class="teacher-work-grid">
               <form id="teacherAttendanceForm" class="school-form"><p class="eyebrow">DAILY REGISTER</p><h3>Record attendance</h3>
                 <label for="teacherAttendanceStudent">Student *</label><select id="teacherAttendanceStudent" required></select>
