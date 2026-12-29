@@ -8,7 +8,7 @@
   <title>SchoolConnect Kenya</title>
   <!-- Supabase-only authentication cache refresh: 2026-12-28-auth-v7 -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261229-school-payment-method-v1">
+  <link rel="stylesheet" href="./styles.css?v=20261229-payment-notifications-v1">
   <script>
     // One-time cleanup of any stale SchoolConnect PWA/browser caches from earlier auth builds.
     (async function clearOldSchoolConnectCaches(){
@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261229-school-payment-method-v1"></script>
+  <script type="module" src="./app.js?v=20261229-payment-notifications-v1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -101,6 +101,7 @@
         <div class="welcome-row"><div><p class="eyebrow" id="roleEyebrow">SCHOOL WORKSPACE</p><h1 id="welcomeTitle">Dashboard</h1><p class="muted" id="welcomeSub">Your school at a glance.</p></div><div class="user-chip"><span class="avatar" id="userInitials">SC</span><span><b id="userName">Account</b><small id="userRole">Member</small></span></div></div>
         <div id="schoolContextBanner" class="school-context-banner hidden"><div><small>SUPER ADMIN · MANAGING SCHOOL</small><strong id="schoolContextName"></strong></div><button id="exitSchoolContextBtn" class="btn btn-quiet" type="button">← Back to platform</button></div>
         <div id="statGrid" class="stat-grid"></div>
+        <section id="notificationsPanel" class="notification-panel hidden"><div class="panel-heading"><div><p class="eyebrow">YOUR SCHOOL MESSAGES</p><h2>Notifications</h2><p id="notificationUnreadCount" class="muted">Loading…</p></div><button id="notificationsRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div><div id="notificationsContent" class="feed"><p class="empty">Your notifications will appear here.</p></div></section>
         <nav class="tabs" aria-label="Dashboard sections">
           <button class="tab active" data-panel="overview">Overview</button>
           <button id="schoolsTab" class="tab hidden" data-panel="schools">Schools</button>
@@ -136,7 +137,7 @@
           <div class="panel-heading school-list-heading"><div><p class="eyebrow">DIRECTORY</p><h2>Registered schools</h2></div><button id="refreshSchoolsBtn" class="btn btn-quiet" type="button">Refresh</button></div>
           <div id="schoolsContent" class="table-wrap"><p class="empty">Loading schools…</p></div>
         </section>
-        <section id="panel-overview" class="panel"><section id="notificationsPanel" class="notification-panel hidden"><div class="panel-heading"><div><p class="eyebrow">YOUR SCHOOL MESSAGES</p><h2>Notifications</h2><p id="notificationUnreadCount" class="muted">Loading…</p></div><button id="notificationsRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div><div id="notificationsContent" class="feed"><p class="empty">Your notifications will appear here.</p></div></section><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
+        <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
         <section id="panel-students" class="panel hidden">
           <div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Student registration</h2></div><button id="studentRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
           <section id="classAdminTools" class="school-form hidden" aria-label="Class and grade management">
