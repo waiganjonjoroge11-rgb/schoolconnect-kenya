@@ -14,7 +14,7 @@ create table if not exists public.homework (
 create index if not exists homework_school_class_status_due_idx on public.homework(school_id,class_id,status,due_date);
 create index if not exists homework_teacher_created_idx on public.homework(teacher_id,created_at desc);
 alter table public.homework enable row level security;
-revoke all on table public.homework from anon;
+revoke all on table public.homework from anon, authenticated;
 grant select,insert,update,delete on table public.homework to authenticated;
 drop policy if exists homework_select on public.homework;
 drop policy if exists homework_insert on public.homework;
