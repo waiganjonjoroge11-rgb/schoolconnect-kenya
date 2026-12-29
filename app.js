@@ -1,8 +1,8 @@
 /* SchoolConnect Supabase-only authentication build v4 */
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
-import { initStudentFees } from "./src/student-fees.js?v=20261229-school-payment-method-v1";
+import { initStudentFees } from "./src/student-fees.js?v=20261229-paybill-account-reference-v1";
 import { initTeacherManagement } from "./src/teacher-management.js?v=20261229-homework-v1";
-import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-school-payment-method-v1";
+import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-paybill-account-reference-v1";
 import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
 import { initStudentDashboard } from "./src/student-dashboard.js?v=20261229-grade3-ebook-reader-v1";
 import { initBursarDashboard } from "./src/bursar-dashboard.js?v=20261229-bursar-kyc-v1";
