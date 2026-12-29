@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{
    if(createErr||!created.user)return reply(400,{error:"Could not create the parent login account: "+(createErr?.message||"No account was created.")});
    parentId=created.user.id;
   }
-  const {error:upsertErr}=await admin.from("profiles").upsert({id:parentId,email,role:"parent",full_name:name,active:true},{onConflict:"id"});
+  const {error:upsertErr}=await admin.from("profiles").upsert({id:parentId,email,role:"parent",school_id:schoolId,full_name:name,active:true},{onConflict:"id"});
   if(upsertErr)return reply(500,{error:"The parent account could not be prepared: "+upsertErr.message});
   // Keep the invitation record and the live parent dashboard relationship in sync.
   // The parent portal reads student_guardians; an invitation alone does not grant child access.
@@ -68,7 +68,7 @@ Deno.serve(async(req:Request)=>{
   const {error:removeInvitesErr}=await admin.from("student_guardian_invites").delete()
    .eq("school_id",schoolId).ilike("parent_email",email).not("student_id","in","("+studentIds.join(",")+")");
   if(removeInvitesErr)return reply(400,{error:"Selected child links were saved, but the parent directory could not be refreshed: "+removeInvitesErr.message});
-  const {error:syncErr}=await admin.from("profiles").update({email,role:"parent",active:true,full_name:name}).eq("id",parentId);
+  const {error:syncErr}=await admin.from("profiles").update({email,role:"parent",school_id:schoolId,active:true,full_name:name}).eq("id",parentId);
   if(syncErr)return reply(500,{error:"Parent account was created, but child linking could not be refreshed: "+syncErr.message});
   return reply(200,{success:true,email,parent_id:parentId,account_created:!existingUser,linked_children:studentIds.length});
  }catch(err){console.error("parent-account-invite failed:",err);return reply(500,{error:err instanceof Error?err.message:"Parent invitation failed unexpectedly."});}
