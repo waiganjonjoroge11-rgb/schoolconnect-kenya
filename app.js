@@ -1,8 +1,8 @@
 /* SchoolConnect Supabase-only authentication build v4 */
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
-import { initStudentFees } from "./src/student-fees.js?v=20261229-invoice-receipt-balance-v1";
+import { initStudentFees } from "./src/student-fees.js?v=20261229-parent-payment-panel-fix-v2";
 import { initTeacherManagement } from "./src/teacher-management.js?v=20261229-homework-v1";
-import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-parent-payment-school-lookup-v3";
+import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-parent-payment-panel-fix-v2";
 import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
 import { initStudentDashboard } from "./src/student-dashboard.js?v=20261229-grade3-ebook-reader-v1";
 import { initBursarDashboard } from "./src/bursar-dashboard.js?v=20261229-bursar-kyc-v1";
@@ -53,10 +53,14 @@ $("parentTab")?.addEventListener("click", async () => {
   parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
   showPanel("parent");
   await parentDashboard.load();
+  studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
+  await studentFees.load();
 });
 $("parentRefreshBtn")?.addEventListener("click", async () => {
   parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
   await parentDashboard.load();
+  studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
+  await studentFees.load();
 });
 $("teacherTab")?.addEventListener("click", async () => {
   teacherManagement ||= initTeacherManagement({ db, getProfile: getWorkspaceProfile });
