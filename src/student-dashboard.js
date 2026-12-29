@@ -1,0 +1,75 @@
+export function initStudentDashboard({db,getProfile}){
+ const $=id=>document.getElementById(id);
+ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ let students=[],classes=[],resources=[];
+ $("studentAccountForm")?.addEventListener("submit",createAccount);
+ $("studentLibraryForm")?.addEventListener("submit",uploadBook);
+ $("studentLibraryContent")?.addEventListener("click",deleteBook);
+ $("studentDashboardRefresh")?.addEventListener("click",loadStudent);
+ async function load(){
+  const p=getProfile(),manager=["school_admin","super_admin"].includes(p?.role)&&!!p.school_id;
+  $("studentAccountTools")?.classList.toggle("hidden",!manager);
+  $("studentLibraryTools")?.classList.toggle("hidden",!manager);
+  $("studentPortal")?.classList.toggle("hidden",p?.role!=="student");
+  if(manager)await loadManager();else if(p?.role==="student")await loadStudent();
+ }
+ async function loadManager(){
+  const p=getProfile();
+  const [s,c,r]=await Promise.all([
+   db.from("students").select("id,full_name,admission_no,class_id,active").eq("school_id",p.school_id).eq("active",true).order("full_name"),
+   db.from("classes").select("id,name").eq("school_id",p.school_id).order("name"),
+   db.from("learning_resources").select("id,title,subject,file_name,class_id,file_path").eq("school_id",p.school_id).order("created_at",{ascending:false})
+  ]);
+  if(s.error)throw s.error;if(c.error)throw c.error;if(r.error)throw r.error;
+  students=s.data||[];classes=c.data||[];resources=r.data||[];
+  $("studentAccountStudent").innerHTML='<option value="">Choose student</option>'+students.map(x=>'<option value="'+x.id+'">'+esc(x.full_name)+' · '+esc(x.admission_no)+'</option>').join("");
+  $("studentLibraryClass").innerHTML='<option value="">All classes</option>'+classes.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
+  $("studentAccountList").innerHTML=students.length?'<table><thead><tr><th>Student</th><th>Admission</th><th>Class</th></tr></thead><tbody>'+students.map(x=>'<tr><td>'+esc(x.full_name)+'</td><td>'+esc(x.admission_no)+'</td><td>'+esc(classes.find(c=>c.id===x.class_id)?.name||"—")+'</td></tr>').join("")+'</tbody></table>':'<p class="empty">Register students first.</p>';
+  $("studentLibraryContent").innerHTML=resources.length?'<table><thead><tr><th>PDF book</th><th>Subject</th><th>File</th><th></th></tr></thead><tbody>'+resources.map(x=>'<tr><td>'+esc(x.title)+'</td><td>'+esc(x.subject||"General")+'</td><td>'+esc(x.file_name)+'</td><td><button class="btn btn-quiet" data-library-delete="'+x.id+'">Remove</button></td></tr>').join("")+'</tbody></table>':'<p class="empty">No PDF books uploaded yet.</p>';
+ }
+ async function createAccount(e){
+  e.preventDefault();const p=getProfile(),msg=$("studentAccountMessage"),btn=$("studentAccountBtn");
+  const student_id=$("studentAccountStudent").value,email=$("studentAccountEmail").value.trim().toLowerCase(),password=$("studentAccountPassword").value;
+  if(!student_id||!/^\\S+@\\S+\\.\\S+$/.test(email)||password.length<8){msg.textContent="Choose a student and enter a valid email and password of at least 8 characters.";return;}
+  btn.disabled=true;msg.textContent="Creating student login…";
+  try{const {data,error}=await db.functions.invoke("student-account-create",{body:{school_id:p.school_id,student_id,email,password}});if(error)throw error;if(data?.error)throw new Error(data.error);msg.textContent="Student account created. Give the student the email and password to sign in.";e.target.reset();}
+  catch(err){msg.textContent=err.message||"Could not create student account.";}finally{btn.disabled=false;}
+ }
+ async function uploadBook(e){
+  e.preventDefault();const p=getProfile(),msg=$("studentLibraryMessage"),btn=$("studentLibraryBtn"),file=$("studentBookPdf").files?.[0];
+  if(!file||file.type!=="application/pdf"||file.size>50*1024*1024){msg.textContent="Choose a PDF file no larger than 50 MB.";return;}
+  btn.disabled=true;msg.textContent="Uploading PDF…";let path="";
+  try{
+   if(!$("studentBookTitle").value.trim())throw new Error("Enter a book title.");
+   path=p.school_id+"/"+crypto.randomUUID()+".pdf";
+   const {error:up}=await db.storage.from("school-library").upload(path,file,{contentType:"application/pdf"});if(up)throw up;
+   const {error}=await db.from("learning_resources").insert({school_id:p.school_id,title:$("studentBookTitle").value.trim(),subject:$("studentBookSubject").value.trim()||null,class_id:$("studentLibraryClass").value||null,description:$("studentBookDescription").value.trim()||null,file_path:path,file_name:file.name,uploaded_by:p.id});
+   if(error)throw error;msg.textContent="PDF book added to the student library.";e.target.reset();await loadManager();
+  }catch(err){if(path)await db.storage.from("school-library").remove([path]);msg.textContent=err.message||"PDF upload failed.";}finally{btn.disabled=false;}
+ }
+ async function deleteBook(e){
+  const b=e.target.closest("[data-library-delete]");if(!b)return;const item=resources.find(x=>x.id===b.dataset.libraryDelete);if(!item||!confirm("Remove this PDF book?"))return;
+  const {error}=await db.from("learning_resources").delete().eq("id",item.id);if(error){alert(error.message);return;}await db.storage.from("school-library").remove([item.file_path]);await loadManager();
+ }
+ async function loadStudent(){
+  const p=getProfile(),host=$("studentBooksContent");if(!p?.student_id)return;
+  $("studentHomeworkContent").innerHTML='<p class="empty">Loading homework…</p>';$("studentAssignmentsContent").innerHTML='<p class="empty">Loading assignments…</p>';host.innerHTML='<p class="empty">Loading PDF library…</p>';
+  const {data:s,error}=await db.from("students").select("id,full_name,class_id,school_id,active").eq("id",p.student_id).maybeSingle();
+  if(error||!s?.active){host.innerHTML='<p class="empty">Student record unavailable. Contact your school.</p>';return;}
+  $("studentWelcome").textContent=s.full_name;
+  const {data:cl}=s.class_id?await db.from("classes").select("name").eq("id",s.class_id).maybeSingle():{data:null};$("studentClassLabel").textContent=cl?.name||"Class not assigned";
+  const [w,r]=await Promise.all([
+   db.from("homework").select("id,title,subject,instructions,due_date,work_type").eq("school_id",s.school_id).eq("class_id",s.class_id).eq("status","published").order("due_date"),
+   db.from("learning_resources").select("id,title,subject,description,file_path,file_name").eq("school_id",s.school_id).order("created_at",{ascending:false})
+  ]);
+  if(w.error)throw w.error;if(r.error)throw r.error;
+  const work=w.data||[],render=items=>items.length?items.map(x=>'<article class="feed-item"><b>'+esc(x.title)+'</b><p><b>'+esc(x.subject)+'</b></p><p>'+esc(x.instructions)+'</p><small>Due: '+esc(x.due_date)+'</small></article>').join(""):'<p class="empty">Nothing published yet.</p>';
+  $("studentHomeworkContent").innerHTML=render(work.filter(x=>(x.work_type||"homework")==="homework"));
+  $("studentAssignmentsContent").innerHTML=render(work.filter(x=>x.work_type==="assignment"));
+  resources=(r.data||[]).filter(x=>!x.class_id||x.class_id===s.class_id);
+  host.innerHTML=resources.length?resources.map(x=>'<article class="student-book"><div><b>'+esc(x.title)+'</b><small>'+esc(x.subject||"General")+' · '+esc(x.file_name)+'</small><p>'+esc(x.description||"")+'</p></div><button class="btn btn-primary" data-book-read="'+x.id+'">Read PDF</button> <button class="btn btn-quiet" data-book-download="'+x.id+'">Download</button></article>').join(""):'<p class="empty">Your school has not uploaded PDF books yet.</p>';
+  host.onclick=async e=>{const read=e.target.closest("[data-book-read]"),download=e.target.closest("[data-book-download]"),book=resources.find(x=>x.id===(read?.dataset.bookRead||download?.dataset.bookDownload));if(!book)return;const {data,error}=await db.storage.from("school-library").createSignedUrl(book.file_path,3600,{download:!!download});if(error){alert(error.message);return;}if(read){$("studentPdfTitle").textContent=book.title;$("studentPdfFrame").src=data.signedUrl;$("studentPdfViewer").classList.remove("hidden");$("studentPdfViewer").scrollIntoView({behavior:"smooth"});}else{const a=document.createElement("a");a.href=data.signedUrl;a.download=book.file_name;a.click();}};
+ }
+ $("studentPdfClose")?.addEventListener("click",()=>{$("studentPdfFrame").src="";$("studentPdfViewer").classList.add("hidden");});
+ return {load};
+}
