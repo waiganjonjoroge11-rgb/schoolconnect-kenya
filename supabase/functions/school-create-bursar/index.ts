@@ -23,7 +23,7 @@ Deno.serve(async(req:Request)=>{
   const homeAddress=String(input.home_address||"").trim(),nextKinName=String(input.next_of_kin_name||"").trim(),nextKinRelationship=String(input.next_of_kin_relationship||"").trim(),nextKinPhone=String(input.next_of_kin_phone||"").trim();
   const photoPath=String(input.photo_path||""),idFrontPath=String(input.id_front_path||""),idBackPath=String(input.id_back_path||"");
   const safePath=(path:string)=>path.startsWith(schoolId+"/")&&!path.includes("..")&&path.length<500;
-  if(!schoolId||!name||name.length>180||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>72||phone.length>40)return reply(400,{error:"Enter the bursar’s name, valid email and a password between 8 and 72 characters."});
+  if(!schoolId||!name||name.length>180||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>72||phone.length>40||!homeAddress||homeAddress.length>500||!nextKinName||nextKinName.length>180||!nextKinRelationship||nextKinRelationship.length>80||!nextKinPhone||nextKinPhone.length>40||!safePath(photoPath)||!safePath(idFrontPath)||!safePath(idBackPath))return reply(400,{error:"Complete the bursar’s contact, home address, next-of-kin details and secure document uploads."});
   if(manager.role==="school_admin"&&manager.school_id!==schoolId)return reply(403,{error:"You can only create bursar accounts for your own school."});
   if(manager.role==="super_admin"&&manager.school_id&&manager.school_id!==schoolId)return reply(403,{error:"You can only manage the school assigned to your account."});
   const {data:school,error:schoolErr}=await admin.from("schools").select("id").eq("id",schoolId).maybeSingle();
