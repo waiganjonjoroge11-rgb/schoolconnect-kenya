@@ -47,15 +47,29 @@ Deno.serve(async(req:Request)=>{
   }
   const {error:upsertErr}=await admin.from("profiles").upsert({id:parentId,email,role:"parent",full_name:name,active:true},{onConflict:"id"});
   if(upsertErr)return reply(500,{error:"The parent account could not be prepared: "+upsertErr.message});
+  // Keep the invitation record and the live parent dashboard relationship in sync.
+  // The parent portal reads student_guardians; an invitation alone does not grant child access.
+  const now=new Date().toISOString();
   for(const studentId of studentIds){
    const {data:prior,error:priorErr}=await admin.from("student_guardian_invites").select("id").eq("school_id",schoolId).eq("student_id",studentId).ilike("parent_email",email).maybeSingle();
    if(priorErr)return reply(400,{error:priorErr.message});
-   const row={school_id:schoolId,student_id:studentId,parent_email:email,relationship,created_by:manager.id};
-   const result=prior?await admin.from("student_guardian_invites").update(row).eq("id",prior.id):await admin.from("student_guardian_invites").insert(row);
-   if(result.error)return reply(400,{error:"Parent account was prepared, but a child link could not be saved: "+result.error.message});
+   const inviteRow={school_id:schoolId,student_id:studentId,parent_email:email,relationship,created_by:manager.id,accepted_parent_id:parentId,accepted_at:now};
+   const inviteResult=prior?await admin.from("student_guardian_invites").update(inviteRow).eq("id",prior.id):await admin.from("student_guardian_invites").insert(inviteRow);
+   if(inviteResult.error)return reply(400,{error:"Parent account was prepared, but the parent invitation could not be saved: "+inviteResult.error.message});
+   const {error:guardianErr}=await admin.from("student_guardians").upsert({
+    school_id:schoolId,student_id:studentId,parent_id:parentId,relationship,is_primary:false
+   },{onConflict:"student_id,parent_id"});
+   if(guardianErr)return reply(400,{error:"Parent account was prepared, but the live student-to-parent link could not be saved: "+guardianErr.message});
   }
-  const {error:syncErr}=await admin.from("profiles").update({email,role:"parent",active:true}).eq("id",parentId);
+  // When editing a parent, remove only this school's links that were unticked.
+  const {error:removeLinksErr}=await admin.from("student_guardians").delete()
+   .eq("school_id",schoolId).eq("parent_id",parentId).not("student_id","in","("+studentIds.join(",")+")");
+  if(removeLinksErr)return reply(400,{error:"Selected child links were saved, but old links could not be updated: "+removeLinksErr.message});
+  const {error:removeInvitesErr}=await admin.from("student_guardian_invites").delete()
+   .eq("school_id",schoolId).ilike("parent_email",email).not("student_id","in","("+studentIds.join(",")+")");
+  if(removeInvitesErr)return reply(400,{error:"Selected child links were saved, but the parent directory could not be refreshed: "+removeInvitesErr.message});
+  const {error:syncErr}=await admin.from("profiles").update({email,role:"parent",active:true,full_name:name}).eq("id",parentId);
   if(syncErr)return reply(500,{error:"Parent account was created, but child linking could not be refreshed: "+syncErr.message});
-  return reply(200,{success:true,email,parent_id:parentId,account_created:true,linked_children:studentIds.length});
+  return reply(200,{success:true,email,parent_id:parentId,account_created:!existingUser,linked_children:studentIds.length});
  }catch(err){console.error("parent-account-invite failed:",err);return reply(500,{error:err instanceof Error?err.message:"Parent invitation failed unexpectedly."});}
 });
