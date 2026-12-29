@@ -98,6 +98,30 @@ export function initParentDashboard({ db, getProfile }) {
           : '<p class="empty">The school has not issued any invoices for your linked children yet.</p>';
       }
       
+
+      const classIdsForHomework=[...new Set(learners.map(student=>student.class_id).filter(Boolean))];
+      const homeworkHost=$("parentHomeworkContent");
+      let homeworkRows=[];
+      if(classIdsForHomework.length){
+        const {data:homework,error:homeworkError}=await db.from("homework").select("id,title,subject,instructions,due_date,class_id,teacher_id").in("class_id",classIdsForHomework).eq("school_id",learners[0].school_id).eq("status","published").order("due_date",{ascending:true}).limit(200);
+        if(homeworkError)throw homeworkError;
+        homeworkRows=homework||[];
+      }
+      const homeworkTeacherIds=[...new Set(homeworkRows.map(x=>x.teacher_id).filter(Boolean))];
+      let homeworkTeacherMap={};
+      if(homeworkTeacherIds.length){
+        const {data:homeworkTeachers,error:teacherError}=await db.from("profiles").select("id,full_name").in("id",homeworkTeacherIds);
+        if(teacherError)throw teacherError;
+        homeworkTeacherMap=Object.fromEntries((homeworkTeachers||[]).map(x=>[x.id,x.full_name]));
+      }
+      if(homeworkHost){
+        homeworkHost.innerHTML=homeworkRows.length?learners.map(student=>{
+          const rows=homeworkRows.filter(x=>x.class_id===student.class_id);
+          return '<section class="homework-child"><h4>'+esc(student.full_name)+' · '+esc(classMap[student.class_id]||"Class")+'</h4>'+
+            (rows.length?rows.map(x=>'<article class="feed-item"><b>'+esc(x.title)+'</b><p><b>Subject:</b> '+esc(x.subject)+'</p><p>'+esc(x.instructions)+'</p><small>Due: '+esc(x.due_date)+' · Teacher: '+esc(homeworkTeacherMap[x.teacher_id]||"Teacher")+'</small></article>').join(""):'<p class="empty">No published homework for this class.</p>')+'</section>';
+        }).join(""):'<p class="empty">No published homework has been assigned to your children yet.</p>';
+      }
+
       const { data: results, error: resultError } = await db
         .from("assessment_results")
         .select("id,student_id,subject_id,assessment_name,score,max_score,assessment_date")
