@@ -58,6 +58,7 @@ export function initStudentDashboard({db,getProfile}){
   if(error||!s?.active){host.innerHTML='<p class="empty">Student record unavailable. Contact your school.</p>';return;}
   $("studentWelcome").textContent=s.full_name;
   const {data:cl}=s.class_id?await db.from("classes").select("name").eq("id",s.class_id).maybeSingle():{data:null};$("studentClassLabel").textContent=cl?.name||"Class not assigned";
+  const grade3Book=$("studentFeaturedEbook");if(grade3Book)grade3Book.classList.toggle("hidden",!/^grade\s*3\b/i.test(cl?.name||""));
   const [w,r,v]=await Promise.all([
    db.from("homework").select("id,title,subject,instructions,due_date,work_type").eq("school_id",s.school_id).eq("class_id",s.class_id).eq("status","published").order("due_date"),
    db.from("learning_resources").select("id,title,subject,description,file_path,file_name").eq("school_id",s.school_id).order("created_at",{ascending:false}),
