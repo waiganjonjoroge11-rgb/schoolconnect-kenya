@@ -36,6 +36,7 @@ $("schoolNotificationAudience")?.addEventListener("change", () => {
 });
 $("notificationsContent")?.addEventListener("click", handleNotificationAction);
 $("notificationsRefreshBtn")?.addEventListener("click", loadNotifications);
+$("parentNotificationsRefreshBtn")?.addEventListener("click", loadNotifications);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
   showPanel(btn.dataset.panel);
   if (btn.dataset.panel === "parent-accounts") {
