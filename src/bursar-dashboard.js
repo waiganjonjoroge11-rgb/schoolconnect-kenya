@@ -1,0 +1,103 @@
+export function initBursarDashboard({ db, getProfile }) {
+  const $ = id => document.getElementById(id);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const kes = value => Number(value || 0).toLocaleString("en-KE", { style:"currency", currency:"KES", maximumFractionDigits:2 });
+  const date = value => value ? new Date(value).toLocaleString("en-KE", { dateStyle:"medium", timeStyle:"short" }) : "—";
+  let busy = false;
+
+  $("bursarRefreshBtn")?.addEventListener("click", load);
+  $("bursarPendingPayments")?.addEventListener("click", handlePaymentAction);
+
+  async function load() {
+    const profile = getProfile();
+    if (!profile || profile.role !== "bursar" || !profile.school_id) return;
+    if (busy) return;
+    busy = true;
+    $("bursarMessage").textContent = "";
+    $("bursarPendingPayments").innerHTML = '<p class="empty">Loading submitted payments…</p>';
+    $("bursarRecentPayments").innerHTML = '<p class="empty">Loading payment records…</p>';
+    $("bursarOutstanding").innerHTML = '<p class="empty">Calculating balances…</p>';
+    try {
+      const [invoiceResult, paymentResult, studentResult] = await Promise.all([
+        db.from("fee_invoices").select("id,student_id,invoice_number,term,academic_year,amount_due,due_date,created_at").eq("school_id", profile.school_id).order("created_at", { ascending:false }).limit(1000),
+        db.from("fee_payments").select("id,student_id,invoice_id,amount,payment_method,transaction_reference,receipt_url,status,created_at,verified_at").eq("school_id", profile.school_id).order("created_at", { ascending:false }).limit(1000),
+        db.from("students").select("id,full_name,admission_no,class_id").eq("school_id", profile.school_id).eq("active", true).order("full_name").limit(1000)
+      ]);
+      if (invoiceResult.error) throw invoiceResult.error;
+      if (paymentResult.error) throw paymentResult.error;
+      if (studentResult.error) throw studentResult.error;
+      const invoices = invoiceResult.data || [], payments = paymentResult.data || [], students = studentResult.data || [];
+      const studentMap = Object.fromEntries(students.map(s => [s.id, s]));
+      const invoiceMap = Object.fromEntries(invoices.map(i => [i.id, i]));
+      const paidByInvoice = {};
+      for (const payment of payments) {
+        if (payment.status === "verified" && payment.invoice_id) paidByInvoice[payment.invoice_id] = (paidByInvoice[payment.invoice_id] || 0) + Number(payment.amount || 0);
+      }
+      const invoiced = invoices.reduce((sum, i) => sum + Number(i.amount_due || 0), 0);
+      const collected = payments.filter(p => p.status === "verified").reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      const outstanding = invoices.reduce((sum, i) => sum + Math.max(0, Number(i.amount_due || 0) - Number(paidByInvoice[i.id] || 0)), 0);
+      const pending = payments.filter(p => p.status === "submitted");
+      $("bursarSummaryCards").innerHTML = [
+        ["Total invoiced", kes(invoiced)],
+        ["Payments received", kes(collected)],
+        ["Outstanding balance", kes(outstanding)],
+        ["Awaiting verification", String(pending.length)]
+      ].map(([label, value]) => '<div class="stat-card"><small>'+label+'</small><strong>'+esc(value)+'</strong></div>').join("");
+
+      $("bursarPendingPayments").innerHTML = pending.length ? '<table><thead><tr><th>Student</th><th>Invoice</th><th>Amount</th><th>Method / reference</th><th>Submitted</th><th>Receipt</th><th>Action</th></tr></thead><tbody>' +
+        pending.map(p => {
+          const s = studentMap[p.student_id], inv = invoiceMap[p.invoice_id];
+          return '<tr><td><b>'+esc(s?.full_name || "Student")+'</b><br><small>'+esc(s?.admission_no || "")+'</small></td><td>'+esc(inv?.invoice_number || "—")+'</td><td><b>'+kes(p.amount)+'</b></td><td>'+esc(p.payment_method || "—")+'<br><small>'+esc(p.transaction_reference || "No reference")+'</small></td><td>'+date(p.created_at)+'</td><td>'+(p.receipt_url?'<a class="bursar-receipt" href="'+esc(p.receipt_url)+'" target="_blank" rel="noopener noreferrer">View receipt</a>':"—")+'</td><td><div class="bursar-actions"><button class="btn btn-primary" type="button" data-payment-action="verify" data-payment-id="'+esc(p.id)+'">Verify</button><button class="btn btn-quiet" type="button" data-payment-action="reject" data-payment-id="'+esc(p.id)+'">Reject</button></div></td></tr>';
+        }).join("") + '</tbody></table>' : '<p class="empty">No parent-submitted payments are waiting for verification.</p>';
+
+      $("bursarRecentPayments").innerHTML = payments.length ? '<table><thead><tr><th>Date</th><th>Student</th><th>Invoice</th><th>Method</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead><tbody>' +
+        payments.slice(0,100).map(p => {
+          const s = studentMap[p.student_id], inv = invoiceMap[p.invoice_id];
+          return '<tr><td>'+date(p.created_at)+'</td><td>'+esc(s?.full_name || "Student")+'</td><td>'+esc(inv?.invoice_number || "—")+'</td><td>'+esc(p.payment_method || "—")+'</td><td>'+esc(p.transaction_reference || "—")+'</td><td>'+kes(p.amount)+'</td><td><span class="bursar-status '+esc(p.status)+'">'+esc(p.status)+'</span></td></tr>';
+        }).join("") + '</tbody></table>' : '<p class="empty">No payment records have been recorded yet.</p>';
+
+      const studentBalances = students.map(s => {
+        const ownInvoices = invoices.filter(i => i.student_id === s.id);
+        const due = ownInvoices.reduce((sum, i) => sum + Number(i.amount_due || 0), 0);
+        const paid = ownInvoices.reduce((sum, i) => sum + Number(paidByInvoice[i.id] || 0), 0);
+        return { student:s, due, paid, balance:Math.max(0, due-paid) };
+      }).filter(x => x.balance > 0).sort((a,b) => b.balance-a.balance);
+      $("bursarOutstanding").innerHTML = studentBalances.length ? '<table><thead><tr><th>Student</th><th>Admission no.</th><th>Class ID</th><th>Invoiced</th><th>Paid</th><th>Balance</th></tr></thead><tbody>' +
+        studentBalances.slice(0,200).map(x => '<tr><td><b>'+esc(x.student.full_name)+'</b></td><td>'+esc(x.student.admission_no)+'</td><td>'+esc(x.student.class_id || "—")+'</td><td>'+kes(x.due)+'</td><td>'+kes(x.paid)+'</td><td><b>'+kes(x.balance)+'</b></td></tr>').join("") + '</tbody></table>' : '<p class="empty">All student fee balances are cleared, or no invoices have been issued.</p>';
+    } catch (error) {
+      $("bursarMessage").textContent = "Could not load bursar records: " + (error?.message || "Please try again.");
+      $("bursarPendingPayments").innerHTML = '<p class="empty">Finance records could not be loaded. Check your school access and refresh.</p>';
+      console.error("Bursar dashboard load failed:", error);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function handlePaymentAction(event) {
+    const button = event.target.closest("[data-payment-action]");
+    if (!button) return;
+    const profile = getProfile();
+    if (profile?.role !== "bursar" || !profile.school_id) return;
+    const action = button.dataset.paymentAction;
+    const id = button.dataset.paymentId;
+    if (!id || !["verify","reject"].includes(action)) return;
+    if (action === "reject" && !window.confirm("Reject this submitted payment? The parent will need to contact the school if they believe this is incorrect.")) return;
+    button.disabled = true;
+    $("bursarMessage").textContent = action === "verify" ? "Verifying payment…" : "Rejecting payment…";
+    const update = {
+      status: action === "verify" ? "verified" : "rejected",
+      verified_by: profile.id,
+      verified_at: new Date().toISOString()
+    };
+    const { error } = await db.from("fee_payments").update(update).eq("id", id).eq("school_id", profile.school_id).eq("status", "submitted");
+    if (error) {
+      button.disabled = false;
+      $("bursarMessage").textContent = "Could not update payment: " + error.message;
+      return;
+    }
+    $("bursarMessage").textContent = action === "verify" ? "Payment verified. Student balance has been recalculated." : "Payment rejected.";
+    await load();
+  }
+
+  return { load };
+}
