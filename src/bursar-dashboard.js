@@ -67,14 +67,16 @@ export function initBursarDashboard({ db, getProfile }) {
           return '<tr><td>'+date(p.created_at)+'</td><td>'+esc(s?.full_name || "Student")+'</td><td>'+esc(inv?.invoice_number || "—")+'</td><td>'+esc(p.payment_method || "—")+'</td><td>'+esc(p.transaction_reference || "—")+'</td><td>'+kes(p.amount)+'</td><td><span class="bursar-status '+esc(p.status)+'">'+esc(p.status)+'</span></td></tr>';
         }).join("") + '</tbody></table>' : '<p class="empty">No payment records have been recorded yet.</p>';
 
-      const studentBalances = students.map(s => {
-        const ownInvoices = invoices.filter(i => i.student_id === s.id);
-        const due = ownInvoices.reduce((sum, i) => sum + Number(i.amount_due || 0), 0);
-        const paid = ownInvoices.reduce((sum, i) => sum + Number(paidByInvoice[i.id] || 0), 0);
-        return { student:s, due, paid, balance:Math.max(0, due-paid) };
-      }).filter(x => x.balance > 0).sort((a,b) => b.balance-a.balance);
-      $("bursarOutstanding").innerHTML = studentBalances.length ? '<table><thead><tr><th>Student</th><th>Admission no.</th><th>Class ID</th><th>Invoiced</th><th>Paid</th><th>Balance</th></tr></thead><tbody>' +
-        studentBalances.slice(0,200).map(x => '<tr><td><b>'+esc(x.student.full_name)+'</b></td><td>'+esc(x.student.admission_no)+'</td><td>'+esc(x.student.class_id || "—")+'</td><td>'+kes(x.due)+'</td><td>'+kes(x.paid)+'</td><td><b>'+kes(x.balance)+'</b></td></tr>').join("") + '</tbody></table>' : '<p class="empty">All student fee balances are cleared, or no invoices have been issued.</p>';
+      const invoiceBalances = invoices.map(inv => {
+        const student = studentMap[inv.student_id];
+        const due = Number(inv.amount_due || 0);
+        const paid = Number(paidByInvoice[inv.id] || 0);
+        const balance = Math.max(0, due-paid);
+        const status = balance <= 0 ? "PAID" : paid > 0 ? "PART PAID" : "UNPAID";
+        return { invoice:inv, student, due, paid, balance, status };
+      }).sort((a,b) => b.balance-a.balance || String(b.invoice.created_at || "").localeCompare(String(a.invoice.created_at || "")));
+      $("bursarOutstanding").innerHTML = invoiceBalances.length ? '<table><thead><tr><th>Student</th><th>Admission no.</th><th>Invoice</th><th>Due</th><th>Paid</th><th>Balance</th><th>Payment status</th></tr></thead><tbody>' +
+        invoiceBalances.slice(0,500).map(x => '<tr><td><b>'+esc(x.student?.full_name || "Student")+'</b></td><td>'+esc(x.student?.admission_no || "—")+'</td><td>'+esc(x.invoice.invoice_number || "—")+'</td><td>'+kes(x.due)+'</td><td>'+kes(x.paid)+'</td><td><b>'+kes(x.balance)+'</b></td><td><span class="bursar-status '+(x.status === "PAID" ? "verified" : x.status === "PART PAID" ? "submitted" : "rejected")+'">'+x.status+'</span></td></tr>').join("") + '</tbody></table>' : '<p class="empty">No invoices have been issued yet. Use Create invoice to add a student invoice.</p>';
     } catch (error) {
       $("bursarMessage").textContent = "Could not load bursar records: " + (error?.message || "Please try again.");
       $("bursarPendingPayments").innerHTML = '<p class="empty">Finance records could not be loaded. Check your school access and refresh.</p>';
