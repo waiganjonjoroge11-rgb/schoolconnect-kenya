@@ -1,6 +1,6 @@
--- Allow a signed-in parent to read only payment instructions for schools
--- attended by children linked to that parent's profile.
-create or replace function public.schoolconnect_parent_payment_details()
+-- Secure helper: parents may read payment details only for schools attended
+-- by children linked to their own active parent profile.
+create or replace function private.schoolconnect_parent_payment_details()
 returns table (
   id uuid,
   name text,
@@ -24,6 +24,27 @@ as $$
     and p.role = 'parent'
     and p.active = true
   order by s.name;
+$$;
+revoke all on function private.schoolconnect_parent_payment_details() from public;
+grant usage on schema private to authenticated;
+grant execute on function private.schoolconnect_parent_payment_details() to authenticated;
+
+create or replace function public.schoolconnect_parent_payment_details()
+returns table (
+  id uuid,
+  name text,
+  payment_method text,
+  payment_account_name text,
+  payment_account_number text,
+  payment_account_reference text,
+  payment_instructions text
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select * from private.schoolconnect_parent_payment_details();
 $$;
 revoke all on function public.schoolconnect_parent_payment_details() from public;
 grant execute on function public.schoolconnect_parent_payment_details() to authenticated;
