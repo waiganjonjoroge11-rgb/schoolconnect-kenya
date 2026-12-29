@@ -496,10 +496,13 @@ async function sendSchoolNotification(event) {
   } finally { if (button) button.disabled = false; }
 }
 async function loadNotifications() {
-  const host = $("notificationsContent");
-  const panel = $("notificationsPanel");
-  if (!host || !currentProfile) return;
+  if (!currentProfile) return;
   const role = currentProfile.role;
+  const isParent = role === "parent";
+  const host = $(isParent ? "parentNotificationsContent" : "notificationsContent");
+  const panel = $(isParent ? "parentNotificationsPanel" : "notificationsPanel");
+  const count = $(isParent ? "parentNotificationUnreadCount" : "notificationUnreadCount");
+  if (!host) return;
   const isRecipient = ["teacher","parent","school_admin","bursar"].includes(role);
   panel?.classList.toggle("hidden",!isRecipient);
   if (!isRecipient) return;
@@ -511,7 +514,6 @@ async function loadNotifications() {
     .order("created_at",{ascending:false}).limit(30);
   if (error) { host.innerHTML = empty("Could not load notifications: " + error.message); return; }
   const unread = data || [];
-  const count = $("notificationUnreadCount");
   if (count) count.textContent = unread.length ? unread.length + " unread" : "All caught up";
   host.innerHTML = unread.map(x => `<article class="feed-item notification-item is-unread">
     <div class="notification-heading"><b>${esc(x.title)}</b><span class="notification-new">NEW</span></div>
