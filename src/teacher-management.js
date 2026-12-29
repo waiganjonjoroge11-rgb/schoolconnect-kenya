@@ -354,12 +354,7 @@ export function initTeacherManagement({ db, getProfile }) {
   }
 
   function renderLessonPlanOptions(){
-    const classIds=[...new Set(dashboardTeacherAssignments.map(x=>x.class_id).filter(Boolean))];
-    const subjectIds=[...new Set(dashboardTeacherAssignments.map(x=>x.subject_id).filter(Boolean))];
-    const assignedClasses=dashboardClasses.filter(x=>classIds.includes(x.id));
-    const assignedSubjects=dashboardSubjects.filter(x=>subjectIds.includes(x.id));
-    $("teacherLessonClass").innerHTML='<option value="">Choose class</option>'+assignedClasses.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
-    $("teacherLessonSubject").innerHTML='<option value="">Choose subject</option>'+assignedSubjects.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
+    $("teacherLessonClass").innerHTML='<option value="">No specific class</option>'+dashboardClasses.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
     const dateInput=$("teacherLessonDate");if(dateInput){dateInput.min=localDateString();if(!dateInput.value)dateInput.value=localDateString();}
     const hint=$("teacherLessonPlannerHint");if(hint)hint.textContent=(!assignedClasses.length||!assignedSubjects.length)?"Your school has not assigned a subject and class to you yet. Ask school management to link your teaching subjects and classes first.":"You can plan lessons only for the subjects and classes assigned to your teacher account.";
   }
@@ -367,15 +362,14 @@ export function initTeacherManagement({ db, getProfile }) {
     if(!p?.school_id||p.role!=="teacher")return;
     const today=localDateString();
     const {data,error}=await db.from("teacher_lesson_plans")
-      .select("id,lesson_date,start_time,end_time,topic,notes,class_id,subject_id")
+      .select("id,lesson_date,start_time,end_time,topic,notes,class_id,subject_id,subject_name")
       .eq("school_id",p.school_id).eq("teacher_id",p.id)
       .gte("lesson_date",today).order("lesson_date",{ascending:true}).order("start_time",{ascending:true}).limit(100);
     if(error){$("teacherScheduleContent").innerHTML='<p class="empty">Could not load planned lessons: '+esc(error.message)+'</p>';return;}
     const classMap=Object.fromEntries(dashboardClasses.map(x=>[x.id,x.name]));
-    const subjectMap=Object.fromEntries(dashboardSubjects.map(x=>[x.id,x.name]));
     const rows=data||[];
     $("teacherScheduleContent").innerHTML=rows.length
-      ? '<table><thead><tr><th>Day & date</th><th>Time</th><th>Class</th><th>Subject</th><th>Topic</th><th>Actions</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(new Date(x.lesson_date+"T00:00:00").toLocaleDateString("en-KE",{weekday:"long"}))+'</b><br><small>'+esc(x.lesson_date)+'</small></td><td>'+esc(String(x.start_time).slice(0,5))+' – '+esc(String(x.end_time).slice(0,5))+'</td><td>'+esc(classMap[x.class_id]||"Class")+'</td><td>'+esc(subjectMap[x.subject_id]||"Subject")+'</td><td>'+esc(x.topic||"—")+(x.notes?'<br><small>'+esc(x.notes)+'</small>':'')+'</td><td class="teacher-actions"><button class="btn btn-quiet" type="button" data-lesson-edit="'+x.id+'">Edit</button><button class="btn btn-quiet" type="button" data-lesson-delete="'+x.id+'">Delete</button></td></tr>').join("")+'</tbody></table>'
+      ? '<table><thead><tr><th>Day & date</th><th>Time</th><th>Class</th><th>Subject</th><th>Topic</th><th>Actions</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(new Date(x.lesson_date+"T00:00:00").toLocaleDateString("en-KE",{weekday:"long"}))+'</b><br><small>'+esc(x.lesson_date)+'</small></td><td>'+esc(String(x.start_time).slice(0,5))+' – '+esc(String(x.end_time).slice(0,5))+'</td><td>'+esc(classMap[x.class_id]||"Class")+'</td><td>'+esc(x.subject_name||"Subject")+'</td><td>'+esc(x.topic||"—")+(x.notes?'<br><small>'+esc(x.notes)+'</small>':'')+'</td><td class="teacher-actions"><button class="btn btn-quiet" type="button" data-lesson-edit="'+x.id+'">Edit</button><button class="btn btn-quiet" type="button" data-lesson-delete="'+x.id+'">Delete</button></td></tr>').join("")+'</tbody></table>'
       : '<p class="empty">No upcoming lessons planned. Use the form above to schedule your next subject.</p>';
   }
   async function saveLessonPlan(e){
@@ -383,12 +377,10 @@ export function initTeacherManagement({ db, getProfile }) {
     const p=getProfile(),msg=$("teacherLessonPlanMessage"),btn=$("teacherLessonPlanBtn");
     if(!p?.school_id||p.role!=="teacher")return;
     const lesson_date=$("teacherLessonDate").value,start_time=$("teacherLessonStart").value,end_time=$("teacherLessonEnd").value;
-    const class_id=$("teacherLessonClass").value,subject_id=$("teacherLessonSubject").value;
-    if(!lesson_date||!start_time||!end_time||!class_id||!subject_id){msg.textContent="Choose the class, subject, day and both lesson times.";return;}
+    const class_id=$("teacherLessonClass").value||null,subject_name=$("teacherLessonSubject").value.trim();
+    if(!lesson_date||!start_time||!end_time||!subject_name){msg.textContent="Enter the subject, teaching day and both lesson times.";return;}
     if(end_time<=start_time){msg.textContent="Lesson finishing time must be later than the starting time.";return;}
-    const allowed=dashboardTeacherAssignments.some(x=>x.class_id===class_id&&x.subject_id===subject_id);
-    if(!allowed){msg.textContent="Choose a subject and class assigned to your teacher account.";return;}
-    const payload={school_id:p.school_id,teacher_id:p.id,class_id,subject_id,lesson_date,start_time,end_time,topic:$("teacherLessonTopic").value.trim()||null,notes:$("teacherLessonNotes").value.trim()||null};
+    const payload={school_id:p.school_id,teacher_id:p.id,class_id,subject_id:null,subject_name,lesson_date,start_time,end_time,topic:$("teacherLessonTopic").value.trim()||null,notes:$("teacherLessonNotes").value.trim()||null};
     btn.disabled=true;msg.textContent=editingLessonPlanId?"Updating lesson plan…":"Saving lesson plan…";
     try{
       const result=editingLessonPlanId
@@ -421,14 +413,14 @@ export function initTeacherManagement({ db, getProfile }) {
       if(error){window.alert("Could not delete lesson: "+error.message);del.disabled=false;return;}
       await loadLessonPlans(p);return;
     }
-    const {data,error}=await db.from("teacher_lesson_plans").select("id,lesson_date,start_time,end_time,topic,notes,class_id,subject_id").eq("id",id).eq("teacher_id",p.id).eq("school_id",p.school_id).maybeSingle();
+    const {data,error}=await db.from("teacher_lesson_plans").select("id,lesson_date,start_time,end_time,topic,notes,class_id,subject_id,subject_name").eq("id",id).eq("teacher_id",p.id).eq("school_id",p.school_id).maybeSingle();
     if(error||!data){window.alert(error?.message||"Lesson not found.");return;}
     editingLessonPlanId=data.id;
     $("teacherLessonDate").value=data.lesson_date;
     $("teacherLessonStart").value=String(data.start_time).slice(0,5);
     $("teacherLessonEnd").value=String(data.end_time).slice(0,5);
     $("teacherLessonClass").value=data.class_id;
-    $("teacherLessonSubject").value=data.subject_id;
+    $("teacherLessonSubject").value=data.subject_name||dashboardSubjects.find(x=>x.id===data.subject_id)?.name||"";
     $("teacherLessonTopic").value=data.topic||"";
     $("teacherLessonNotes").value=data.notes||"";
     $("teacherLessonPlanBtn").textContent="Update lesson";
