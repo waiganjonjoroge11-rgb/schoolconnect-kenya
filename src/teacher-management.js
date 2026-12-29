@@ -299,6 +299,9 @@ export function initTeacherManagement({ db, getProfile }) {
   $("teacherLessonPlanForm")?.addEventListener("submit", saveLessonPlan);
   $("teacherLessonPlanCancelBtn")?.addEventListener("click", resetLessonPlanForm);
   $("teacherScheduleContent")?.addEventListener("click", handleLessonPlanAction);
+  $("teacherHomeworkForm")?.addEventListener("submit", saveHomework);
+  $("teacherHomeworkContent")?.addEventListener("click", handleHomeworkAction);
+  $("teacherHomeworkCancelBtn")?.addEventListener("click", resetHomeworkForm);
   $("addTeacherAssessmentRow")?.addEventListener("click", () => {
     const host = $("teacherAssessmentRows");
     const row = document.createElement("div");
@@ -345,6 +348,8 @@ export function initTeacherManagement({ db, getProfile }) {
       $("teacherAssessmentSubject").innerHTML='<option value="">General assessment</option>'+dashboardSubjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("");
       renderLessonPlanOptions();
       await loadLessonPlans(p);
+      renderHomeworkClassOptions();
+      await loadTeacherHomework(p);
       $("teacherAttendanceDate").value=today;
       const learnerList=$("teacherLearnerList");
       if(learnerList) learnerList.innerHTML=dashboardStudents.length?'<table><thead><tr><th>#</th><th>Student name</th><th>Admission no.</th><th>Class / grade</th><th>Link</th></tr></thead><tbody>'+dashboardStudents.slice().sort((a,b)=>String(a.full_name||"").localeCompare(String(b.full_name||""))).map((s,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(s.full_name)+'</b></td><td>'+esc(s.admission_no||"—")+'</td><td>'+esc(classMap[s.class_id]||"No class")+'</td><td>Linked to you</td></tr>').join("")+'</tbody></table><p class="muted form-help">Showing '+dashboardStudents.length+' linked student(s).</p>':'<p class="empty">No students are linked to your account yet.</p>';
@@ -372,6 +377,62 @@ export function initTeacherManagement({ db, getProfile }) {
       ? '<table><thead><tr><th>Day & date</th><th>Time</th><th>Class</th><th>Subject</th><th>Topic</th><th>Actions</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(new Date(x.lesson_date+"T00:00:00").toLocaleDateString("en-KE",{weekday:"long"}))+'</b><br><small>'+esc(x.lesson_date)+'</small></td><td>'+esc(String(x.start_time).slice(0,5))+' – '+esc(String(x.end_time).slice(0,5))+'</td><td>'+esc(classMap[x.class_id]||"Class")+'</td><td>'+esc(x.subject_name||"Subject")+'</td><td>'+esc(x.topic||"—")+(x.notes?'<br><small>'+esc(x.notes)+'</small>':'')+'</td><td class="teacher-actions"><button class="btn btn-quiet" type="button" data-lesson-edit="'+x.id+'">Edit</button><button class="btn btn-quiet" type="button" data-lesson-delete="'+x.id+'">Delete</button></td></tr>').join("")+'</tbody></table>'
       : '<p class="empty">No upcoming lessons planned. Use the form above to schedule your next subject.</p>';
   }
+
+  let editingHomeworkId=null;
+  function renderHomeworkClassOptions(){
+    const el=$("teacherHomeworkClass");if(!el)return;
+    el.innerHTML='<option value="">Choose class</option>'+dashboardClasses.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join("");
+    const due=$("teacherHomeworkDueDate");if(due)due.min=localDateString();
+  }
+  async function loadTeacherHomework(p=getProfile()){
+    if(!p?.school_id||p.role!=="teacher")return;
+    const {data,error}=await db.from("homework").select("id,title,subject,instructions,due_date,status,class_id,created_at").eq("school_id",p.school_id).eq("teacher_id",p.id).order("created_at",{ascending:false}).limit(100);
+    const host=$("teacherHomeworkContent");if(error){host.innerHTML='<p class="empty">Could not load homework: '+esc(error.message)+'</p>';return;}
+    const classMap=Object.fromEntries(dashboardClasses.map(c=>[c.id,c.name]));
+    host.innerHTML=data?.length?'<table><thead><tr><th>Homework</th><th>Class</th><th>Due date</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+data.map(x=>'<tr><td><b>'+esc(x.title)+'</b><br><small>'+esc(x.subject)+'</small><p>'+esc(x.instructions)+'</p></td><td>'+esc(classMap[x.class_id]||"Class")+'</td><td>'+esc(x.due_date)+'</td><td>'+esc(x.status)+'</td><td><button class="btn btn-quiet" type="button" data-homework-edit="'+x.id+'">Edit</button> <button class="btn btn-quiet" type="button" data-homework-delete="'+x.id+'">Delete</button></td></tr>').join("")+'</tbody></table>':'<p class="empty">You have not created homework yet.</p>';
+  }
+  async function saveHomework(e){
+    e.preventDefault();const p=getProfile(),msg=$("teacherHomeworkMessage"),btn=$("teacherHomeworkBtn");
+    if(!p?.school_id||p.role!=="teacher")return;
+    const title=$("teacherHomeworkTitle").value.trim(),subject=$("teacherHomeworkSubject").value.trim(),class_id=$("teacherHomeworkClass").value,instructions=$("teacherHomeworkInstructions").value.trim(),due_date=$("teacherHomeworkDueDate").value,status=$("teacherHomeworkStatus").value;
+    if(!title||!subject||!class_id||!instructions||!due_date){msg.textContent="Complete the title, subject, class, instructions and due date.";return;}
+    if(due_date<localDateString()){msg.textContent="The due date cannot be in the past.";return;}
+    const payload={school_id:p.school_id,teacher_id:p.id,class_id,title,subject,instructions,due_date,status};
+    btn.disabled=true;msg.textContent=editingHomeworkId?"Updating homework…":"Saving homework…";
+    try{
+      const result=editingHomeworkId?await db.from("homework").update(payload).eq("id",editingHomeworkId).eq("teacher_id",p.id).eq("school_id",p.school_id):await db.from("homework").insert(payload);
+      if(result.error)throw result.error;
+      msg.textContent=status==="published"?"Homework published for students.":"Homework saved as a draft.";
+      resetHomeworkForm();await loadTeacherHomework(p);
+    }catch(err){msg.textContent=err.message||"Could not save homework.";}
+    finally{btn.disabled=false;}
+  }
+  function resetHomeworkForm(){
+    editingHomeworkId=null;$("teacherHomeworkForm")?.reset();
+    $("teacherHomeworkBtn").textContent="Save homework";
+    $("teacherHomeworkCancelBtn")?.classList.add("hidden");
+    $("teacherHomeworkMessage").textContent="";
+    if($("teacherHomeworkDueDate"))$("teacherHomeworkDueDate").min=localDateString();
+  }
+  async function handleHomeworkAction(e){
+    const edit=e.target.closest("[data-homework-edit]"),del=e.target.closest("[data-homework-delete]");
+    if(!edit&&!del)return;const p=getProfile();if(!p?.school_id||p.role!=="teacher")return;
+    const id=edit?.dataset.homeworkEdit||del?.dataset.homeworkDelete;
+    if(del){
+      if(!window.confirm("Delete this homework?"))return;
+      del.disabled=true;const {error}=await db.from("homework").delete().eq("id",id).eq("teacher_id",p.id).eq("school_id",p.school_id);
+      if(error){window.alert("Could not delete homework: "+error.message);del.disabled=false;return;}
+      await loadTeacherHomework(p);return;
+    }
+    const {data,error}=await db.from("homework").select("id,title,subject,instructions,due_date,status,class_id").eq("id",id).eq("teacher_id",p.id).eq("school_id",p.school_id).maybeSingle();
+    if(error||!data){window.alert(error?.message||"Homework not found.");return;}
+    editingHomeworkId=data.id;$("teacherHomeworkTitle").value=data.title;$("teacherHomeworkSubject").value=data.subject;
+    $("teacherHomeworkClass").value=data.class_id;$("teacherHomeworkInstructions").value=data.instructions;
+    $("teacherHomeworkDueDate").value=data.due_date;$("teacherHomeworkStatus").value=data.status;
+    $("teacherHomeworkBtn").textContent="Update homework";$("teacherHomeworkCancelBtn").classList.remove("hidden");
+    $("teacherHomeworkMessage").textContent="Editing homework."; $("teacherHomeworkForm").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+
   async function saveLessonPlan(e){
     e.preventDefault();
     const p=getProfile(),msg=$("teacherLessonPlanMessage"),btn=$("teacherLessonPlanBtn");
