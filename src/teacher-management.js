@@ -334,6 +334,11 @@ export function initTeacherManagement({ db, getProfile }) {
       if(classIds.length){const r=await db.from("students").select("id,full_name,admission_no,class_id,photo_url,active").eq("school_id",p.school_id).eq("active",true).in("class_id",classIds).order("full_name");if(r.error)throw r.error;classStudents=r.data||[];}
       const directIds=assignments.filter(x=>x.teacher_id===p.id).map(x=>x.student_id);
       if(directIds.length){const r=await db.from("students").select("id,full_name,admission_no,class_id,photo_url,active").eq("school_id",p.school_id).in("id",directIds).eq("active",true);if(r.error)throw r.error;directStudents=r.data||[];}
+      // Teachers may be linked to individual learners rather than whole classes.
+      // Only expose classes assigned directly or represented by an active linked learner.
+      const directlyLinkedClassIds=directStudents.map(s=>s.class_id).filter(Boolean);
+      const permittedClassIds=new Set([...classIds,...directlyLinkedClassIds]);
+      dashboardClasses=dashboardClasses.filter(c=>permittedClassIds.has(c.id));
       const map=new Map([...classStudents,...directStudents].map(s=>[s.id,s]));dashboardStudents=[...map.values()];
       const ids=dashboardStudents.map(s=>s.id);let attendance=[],results=[];
       if(ids.length){const [ar,rr]=await Promise.all([
