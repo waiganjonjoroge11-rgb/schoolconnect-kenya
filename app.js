@@ -27,6 +27,9 @@ $("backToLoginBtn").addEventListener("click", () => showAuthView("loginView"));
 $("backFromRecoveryBtn").addEventListener("click", () => showAuthView("loginView"));
 $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
+$("schoolNotificationForm")?.addEventListener("submit", sendSchoolNotification);
+$("notificationsContent")?.addEventListener("click", handleNotificationAction);
+$("notificationsRefreshBtn")?.addEventListener("click", loadNotifications);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
   showPanel(btn.dataset.panel);
   if (btn.dataset.panel === "parent-accounts") {
@@ -249,7 +252,7 @@ async function refreshDashboard() {
       setStat("students",s.count ?? "—");setStat("teachers",t.count ?? "—");setStat("invoices",i.count ?? "—");setStat("updates",a.count ?? "—");
     } else { ["students","teachers","invoices","updates"].forEach(k=>setStat(k,"—")); }
   }
-  await Promise.all([loadAnnouncements(), loadMessages()]);
+  await Promise.all([loadAnnouncements(), loadMessages(), loadNotifications()]);
   studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
   await studentFees.load();
 }
@@ -394,6 +397,77 @@ async function refreshSchoolStats() {
   setStat("pending",data.filter(x=>x.status==="pending").length);
 }
 
+async function sendSchoolNotification(event) {
+  event.preventDefault();
+  const p = getWorkspaceProfile();
+  const form = $("schoolNotificationForm");
+  const message = $("schoolNotificationMessage");
+  const button = form?.querySelector('button[type="submit"]');
+  if (!p?.school_id || !["school_admin","super_admin"].includes(p.role)) {
+    if (message) message.textContent = "Only school management can send school notifications.";
+    return;
+  }
+  const title = $("schoolNotificationTitle").value.trim();
+  const body = $("schoolNotificationBody").value.trim();
+  const audience = $("schoolNotificationAudience").value;
+  if (!title || !body) { message.textContent = "Enter a title and message."; return; }
+  const roles = audience === "both" ? ["teacher","parent"] : [audience];
+  if (button) button.disabled = true;
+  message.textContent = "Sending notifications…";
+  try {
+    const { data: recipients, error: recipientError } = await db.from("profiles")
+      .select("id").eq("school_id",p.school_id).eq("active",true).in("role",roles).neq("id",p.id).limit(1000);
+    if (recipientError) throw recipientError;
+    if (!recipients?.length) {
+      message.textContent = "No active " + (audience === "both" ? "teachers or parents" : audience + "s") + " were found in this school.";
+      return;
+    }
+    const rows = recipients.map(x => ({
+      school_id:p.school_id, recipient_id:x.id, title, body,
+      notification_type:"school_announcement"
+    }));
+    const { error } = await db.from("notifications").insert(rows);
+    if (error) throw error;
+    form.reset();
+    message.textContent = "Successfully sent to " + rows.length + " " + (audience === "both" ? "teachers and parents" : audience + (audience === "teacher" ? "s" : "s")) + ".";
+    await loadNotifications();
+  } catch (error) {
+    console.error("School notification send failed:",error);
+    message.textContent = "Could not send notifications: " + (error?.message || "Please try again.");
+  } finally { if (button) button.disabled = false; }
+}
+async function loadNotifications() {
+  const host = $("notificationsContent");
+  const panel = $("notificationsPanel");
+  if (!host || !currentProfile) return;
+  const role = currentProfile.role;
+  const isRecipient = role === "teacher" || role === "parent";
+  panel?.classList.toggle("hidden",!isRecipient);
+  if (!isRecipient) return;
+  host.innerHTML = '<p class="empty">Loading your notifications…</p>';
+  const { data, error } = await db.from("notifications")
+    .select("id,title,body,notification_type,read_at,created_at")
+    .eq("recipient_id",currentProfile.id)
+    .order("created_at",{ascending:false}).limit(30);
+  if (error) { host.innerHTML = empty("Could not load notifications: " + error.message); return; }
+  const unread = (data || []).filter(x => !x.read_at).length;
+  const count = $("notificationUnreadCount");
+  if (count) count.textContent = unread ? unread + " unread" : "All caught up";
+  host.innerHTML = (data || []).map(x => `<article class="feed-item notification-item ${x.read_at ? "is-read" : "is-unread"}">
+    <div class="notification-heading"><b>${esc(x.title)}</b>${x.read_at ? "" : '<span class="notification-new">NEW</span>'}</div>
+    <p>${esc(x.body)}</p><small>${new Date(x.created_at).toLocaleString("en-KE")}</small>
+    ${x.read_at ? "" : '<button class="btn btn-quiet notification-read-btn" type="button" data-notification-read="${esc(x.id)}">Mark as read</button>'}
+  </article>`).join("") || empty("You have no notifications yet.");
+}
+async function handleNotificationAction(event) {
+  const button = event.target.closest("[data-notification-read]");
+  if (!button) return;
+  button.disabled = true;
+  const { error } = await db.from("notifications").update({read_at:new Date().toISOString()})
+    .eq("id",button.dataset.notificationRead).eq("recipient_id",currentProfile.id);
+  if (error) { button.disabled = false; window.alert("Could not mark notification as read: " + error.message); return; }
+  await loadNotifications();
+}
 async function loadAnnouncements() {
   let q = db.from("announcements").select("id,title,body,priority,published_at").order("published_at",{ascending:false}).limit(8);
   if (currentProfile.school_id) q=q.eq("school_id",currentProfile.school_id);
