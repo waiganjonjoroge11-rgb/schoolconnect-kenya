@@ -60,17 +60,24 @@ export function initBursarDashboard({ db, getProfile }) {
         ["Awaiting verification", String(pending.length)]
       ].map(([label, value]) => '<div class="stat-card"><small>'+label+'</small><strong>'+esc(value)+'</strong></div>').join("");
 
-      $("bursarPendingPayments").innerHTML = pending.length ? '<table><thead><tr><th>Student</th><th>Invoice</th><th>Amount</th><th>Method / reference</th><th>Submitted</th><th>Receipt</th><th>Action</th></tr></thead><tbody>' +
-        pending.map(p => {
-          const s = studentMap[p.student_id], inv = invoiceMap[p.invoice_id];
-          return '<tr><td><b>'+esc(s?.full_name || "Student")+'</b><br><small>'+esc(s?.admission_no || "")+'</small></td><td>'+esc(inv?.invoice_number || "—")+'</td><td><b>'+kes(p.amount)+'</b></td><td>'+esc(p.payment_method || "—")+'<br><small>'+esc(p.transaction_reference || "No reference")+'</small></td><td>'+date(p.created_at)+'</td><td>'+(p.receipt_url?'<a class="bursar-receipt" href="'+esc(p.receipt_url)+'" target="_blank" rel="noopener noreferrer">View receipt</a>':"—")+'</td><td><div class="bursar-actions"><button class="btn btn-primary" type="button" data-payment-action="verify" data-payment-id="'+esc(p.id)+'">Verify</button><button class="btn btn-quiet" type="button" data-payment-action="reject" data-payment-id="'+esc(p.id)+'">Reject</button></div></td></tr>';
-        }).join("") + '</tbody></table>' : '<p class="empty">No parent-submitted payments are waiting for verification.</p>';
-
-      $("bursarRecentPayments").innerHTML = payments.length ? '<table><thead><tr><th>Date</th><th>Student</th><th>Invoice</th><th>Method</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead><tbody>' +
-        payments.slice(0,100).map(p => {
-          const s = studentMap[p.student_id], inv = invoiceMap[p.invoice_id];
-          return '<tr><td>'+date(p.created_at)+'</td><td>'+esc(s?.full_name || "Student")+'</td><td>'+esc(inv?.invoice_number || "—")+'</td><td>'+esc(p.payment_method || "—")+'</td><td>'+esc(p.transaction_reference || "—")+'</td><td>'+kes(p.amount)+'</td><td><span class="bursar-status '+esc(p.status)+'">'+esc(p.status)+'</span></td></tr>';
-        }).join("") + '</tbody></table>' : '<p class="empty">No payment records have been recorded yet.</p>';
+      const pendingRows = await Promise.all(pending.map(async p => {
+        const s = studentMap[p.student_id], inv = invoiceMap[p.invoice_id];
+        let receiptUrl = "";
+        if (p.receipt_url) {
+          const { data: signed, error: receiptError } = await db.storage
+            .from("parent-payment-receipts")
+            .createSignedUrl(p.receipt_url, 3600);
+          if (!receiptError) receiptUrl = signed?.signedUrl || "";
+          if (receiptError) console.warn("Could not create a secure receipt link:", receiptError);
+        }
+        const receiptLink = receiptUrl
+          ? '<a class="bursar-receipt" href="'+esc(receiptUrl)+'" target="_blank" rel="noopener noreferrer">View receipt</a>'
+          : (p.receipt_url ? '<span class="muted">Receipt unavailable</span>' : "—");
+        return '<tr><td><b>'+esc(s?.full_name || "Student")+'</b><br><small>'+esc(s?.admission_no || "")+'</small></td><td>'+esc(inv?.invoice_number || "—")+'</td><td><b>'+kes(p.amount)+'</b></td><td>'+esc(p.payment_method || "—")+'<br><small>'+esc(p.transaction_reference || "No reference")+'</small></td><td>'+date(p.created_at)+'</td><td>'+receiptLink+'</td><td><div class="bursar-actions"><button class="btn btn-primary" type="button" data-payment-action="verify" data-payment-id="'+esc(p.id)+'">Verify</button><button class="btn btn-quiet" type="button" data-payment-action="reject" data-payment-id="'+esc(p.id)+'">Reject</button></div></td></tr>';
+      }));
+      $("bursarPendingPayments").innerHTML = pending.length
+        ? '<table><thead><tr><th>Student</th><th>Invoice</th><th>Amount</th><th>Method / reference</th><th>Submitted</th><th>Receipt</th><th>Action</th></tr></thead><tbody>'+pendingRows.join("")+'</tbody></table>'
+        : '<p class="empty">No parent-submitted payments are waiting for verification.</p>';
 
       const invoiceBalances = invoices.map(inv => {
         const student = studentMap[inv.student_id];
