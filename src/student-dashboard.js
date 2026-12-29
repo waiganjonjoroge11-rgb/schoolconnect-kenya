@@ -58,18 +58,23 @@ export function initStudentDashboard({db,getProfile}){
   if(error||!s?.active){host.innerHTML='<p class="empty">Student record unavailable. Contact your school.</p>';return;}
   $("studentWelcome").textContent=s.full_name;
   const {data:cl}=s.class_id?await db.from("classes").select("name").eq("id",s.class_id).maybeSingle():{data:null};$("studentClassLabel").textContent=cl?.name||"Class not assigned";
-  const [w,r]=await Promise.all([
+  const [w,r,v]=await Promise.all([
    db.from("homework").select("id,title,subject,instructions,due_date,work_type").eq("school_id",s.school_id).eq("class_id",s.class_id).eq("status","published").order("due_date"),
-   db.from("learning_resources").select("id,title,subject,description,file_path,file_name").eq("school_id",s.school_id).order("created_at",{ascending:false})
+   db.from("learning_resources").select("id,title,subject,description,file_path,file_name").eq("school_id",s.school_id).order("created_at",{ascending:false}),
+   db.from("learning_videos").select("id,title,subject,description,file_path,file_name").eq("school_id",s.school_id).eq("class_id",s.class_id).eq("status","published").order("created_at",{ascending:false})
   ]);
-  if(w.error)throw w.error;if(r.error)throw r.error;
+  if(w.error)throw w.error;if(r.error)throw r.error;if(v.error)throw v.error;
   const work=w.data||[],render=items=>items.length?items.map(x=>'<article class="feed-item"><b>'+esc(x.title)+'</b><p><b>'+esc(x.subject)+'</b></p><p>'+esc(x.instructions)+'</p><small>Due: '+esc(x.due_date)+'</small></article>').join(""):'<p class="empty">Nothing published yet.</p>';
   $("studentHomeworkContent").innerHTML=render(work.filter(x=>(x.work_type||"homework")==="homework"));
   $("studentAssignmentsContent").innerHTML=render(work.filter(x=>x.work_type==="assignment"));
+  const videoHost=$("studentVideosContent"),videos=v.data||[];
+  videoHost.innerHTML=videos.length?videos.map(x=>'<article class="student-book"><div><b>'+esc(x.title)+'</b><small>'+esc(x.subject||"General")+'</small><p>'+esc(x.description||"")+'</p></div><button class="btn btn-primary" data-video-play="${x.id}">Play lesson</button></article>').join(""):'<p class="empty">Your teachers have not published videos for this class yet.</p>';
+  videoHost.onclick=async e=>{const b=e.target.closest("[data-video-play]");if(!b)return;const item=videos.find(x=>x.id===b.dataset.videoPlay);if(!item)return;const {data,error}=await db.storage.from("teacher-videos").createSignedUrl(item.file_path,3600);if(error){alert(error.message);return;}$("studentVideoTitle").textContent=item.title;$("studentVideoPlayer").src=data.signedUrl;$("studentVideoViewer").classList.remove("hidden");$("studentVideoViewer").scrollIntoView({behavior:"smooth"});};
   resources=(r.data||[]).filter(x=>!x.class_id||x.class_id===s.class_id);
   host.innerHTML=resources.length?resources.map(x=>'<article class="student-book"><div><b>'+esc(x.title)+'</b><small>'+esc(x.subject||"General")+' · '+esc(x.file_name)+'</small><p>'+esc(x.description||"")+'</p></div><button class="btn btn-primary" data-book-read="'+x.id+'">Read PDF</button> <button class="btn btn-quiet" data-book-download="'+x.id+'">Download</button></article>').join(""):'<p class="empty">Your school has not uploaded PDF books yet.</p>';
   host.onclick=async e=>{const read=e.target.closest("[data-book-read]"),download=e.target.closest("[data-book-download]"),book=resources.find(x=>x.id===(read?.dataset.bookRead||download?.dataset.bookDownload));if(!book)return;const {data,error}=await db.storage.from("school-library").createSignedUrl(book.file_path,3600,{download:!!download});if(error){alert(error.message);return;}if(read){$("studentPdfTitle").textContent=book.title;$("studentPdfFrame").src=data.signedUrl;$("studentPdfViewer").classList.remove("hidden");$("studentPdfViewer").scrollIntoView({behavior:"smooth"});}else{const a=document.createElement("a");a.href=data.signedUrl;a.download=book.file_name;a.click();}};
  }
+ $("studentVideoClose")?.addEventListener("click",()=>{$("studentVideoPlayer").pause();$("studentVideoPlayer").removeAttribute("src");$("studentVideoPlayer").load();$("studentVideoViewer").classList.add("hidden");});
  $("studentPdfClose")?.addEventListener("click",()=>{$("studentPdfFrame").src="";$("studentPdfViewer").classList.add("hidden");});
  return {load};
 }
