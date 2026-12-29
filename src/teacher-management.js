@@ -54,6 +54,8 @@ export function initTeacherManagement({ db, getProfile }) {
         assignments = assignments.filter(a => a.teacher_id === p.id);
       }
       renderAssignments(manager, p);
+      $("teacherActivityMonitor")?.classList.toggle("hidden", !manager);
+      if (manager) await loadTeacherActivity(p);
       await loadDashboard(p);
     } catch (error) {
       $("teacherAssignmentsContent").innerHTML = '<p class="empty">Could not load teacher records: ' + esc(error.message) + '</p>';
@@ -588,6 +590,36 @@ export function initTeacherManagement({ db, getProfile }) {
   async function deleteTeacherVideo(e){
     const b=e.target.closest("[data-video-delete]");if(!b)return;const v=teacherVideos.find(x=>x.id===b.dataset.videoDelete);if(!v||!confirm("Remove this video lesson?"))return;
     const {error}=await db.from("learning_videos").delete().eq("id",v.id);if(error){alert(error.message);return;}await loadTeacherVideos();
+  }
+
+
+  async function loadTeacherActivity(p) {
+    const host=$("teacherActivityContent"); if(!host)return;
+    host.innerHTML='<p class="empty">Loading teacher activity…</p>';
+    try {
+      const [tr,cr,vr,hr,lr,ar]=await Promise.all([
+        db.from("profiles").select("id,full_name").eq("school_id",p.school_id).eq("role","teacher"),
+        db.from("classes").select("id,name").eq("school_id",p.school_id),
+        db.from("learning_videos").select("id,teacher_id,class_id,title,subject,file_name,file_path,status,created_at").eq("school_id",p.school_id).order("created_at",{ascending:false}).limit(200),
+        db.from("homework").select("id,teacher_id,class_id,title,subject,due_date,status,created_at").eq("school_id",p.school_id).order("created_at",{ascending:false}).limit(200),
+        db.from("teacher_lesson_plans").select("id,teacher_id,class_id,lesson_date,start_time,end_time,topic,notes,created_at").eq("school_id",p.school_id).order("created_at",{ascending:false}).limit(200),
+        db.from("assessment_results").select("id,student_id,assessment_name,score,max_score,assessment_date,created_at,entered_by").eq("school_id",p.school_id).order("assessment_date",{ascending:false}).limit(200)
+      ]);
+      for(const r of [tr,cr,vr,hr,lr,ar])if(r.error)throw r.error;
+      const tm=Object.fromEntries((tr.data||[]).map(x=>[x.id,x.full_name]));
+      const cm=Object.fromEntries((cr.data||[]).map(x=>[x.id,x.name]));
+      const teachers=tr.data||[],videos=vr.data||[],homework=hr.data||[],lessons=lr.data||[],assessments=ar.data||[];
+      const fmt=v=>v?new Date(v).toLocaleString():"—";
+      const card=(type,title,tid,cid,date,detail,link="")=>'<article class="teacher-activity-item"><div class="teacher-activity-top"><span class="teacher-activity-kind">'+esc(type)+'</span><small>'+esc(fmt(date))+'</small></div><strong>'+esc(title||"Untitled")+'</strong><p><b>'+esc(tm[tid]||"Teacher")+'</b> · '+esc(cm[cid]||"Class not specified")+'</p><p>'+esc(detail||"")+'</p>'+(link?'<a href="'+esc(link)+'" target="_blank" rel="noopener">Open uploaded video</a>':"")+'</article>';
+      const vhtml=await Promise.all(videos.map(async v=>{let url="";if(v.file_path){const r=await db.storage.from("teacher-videos").createSignedUrl(v.file_path,3600);url=r.data?.signedUrl||"";}return card("VIDEO UPLOAD",v.title,v.teacher_id,v.class_id,v.created_at,(v.subject||"")+(v.file_name?" · "+v.file_name:"")+" · "+(v.status||""),url);}));
+      const hhtml=homework.map(v=>card("HOMEWORK / ASSIGNMENT",v.title,v.teacher_id,v.class_id,v.created_at,(v.subject||"")+" · "+(v.status==="published"?"Published to students":"Draft")+" · Due "+(v.due_date||"—"))).join("");
+      const lhtml=lessons.map(v=>card("LESSON PLAN",v.topic||"Planned lesson",v.teacher_id,v.class_id,v.created_at,(v.lesson_date||"")+" · "+(v.start_time||"").slice(0,5)+"–"+(v.end_time||"").slice(0,5)+" · "+(v.notes||""))).join("");
+      const ahtml=assessments.map(v=>card("ASSESSMENT RESULT",v.assessment_name,v.entered_by,null,v.created_at,"Score "+v.score+" / "+v.max_score+" · "+(v.assessment_date||""))).join("");
+      $("teacherActivityStats").innerHTML=[["Teachers",teachers.length],["Videos uploaded",videos.length],["Homework / assignments",homework.length],["Assessments",assessments.length]].map(([a,b])=>'<div class="teacher-stat"><span>'+a+'</span><strong>'+b+'</strong></div>').join("");
+      const total=videos.length+homework.length+lessons.length+assessments.length;
+      $("teacherActivityCount").textContent=total+" recorded items";
+      host.innerHTML=[["Videos uploaded to students",vhtml.join("")],["Homework and assignments",hhtml],["Lesson plans",lhtml],["Assessment activity",ahtml]].map(([t,html])=>'<section class="teacher-activity-section"><h3>'+t+'</h3>'+(html?'<div class="teacher-activity-list">'+html+'</div>':'<p class="empty">No records yet.</p>')+'</section>').join("");
+    } catch(e){host.innerHTML='<p class="empty">Could not load teacher activity: '+esc(e.message||"Please try again.")+'</p>';}
   }
 
   return { load };
