@@ -103,3 +103,10 @@
 .teacher-lesson-planner h3{font:800 18px Manrope,sans-serif;color:var(--green);margin:7px 0}
 .teacher-lesson-planner .school-form{background:#fff}
 .teacher-lesson-planner .teacher-section-title{margin-top:22px!important}
+
+/* Student learner portal and embedded PDF reader */
+.student-books{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px 0}
+.student-book{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:15px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.student-book>div{flex:1 1 180px;min-width:0}.student-book b,.student-book small{display:block}.student-book small{font-size:12px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}.student-book p{font-size:13px;color:var(--muted)}
+.student-pdf-viewer{margin:20px 0;border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px}.student-pdf-viewer iframe{display:block;width:100%;height:min(78vh,850px);border:0;border-radius:8px;background:#eef2ef}
+#studentPortal h3{color:var(--green)}
