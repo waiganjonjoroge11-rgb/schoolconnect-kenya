@@ -407,8 +407,8 @@
           <form id="schoolNotificationForm" class="school-form hidden">
             <p class="eyebrow">SEND SCHOOL NOTIFICATION</p><h3>Message teachers and parents</h3>
             <div class="school-form-grid">
-              <div><label for="schoolNotificationAudience">Send to *</label><select id="schoolNotificationAudience" required><option value="both">All teachers and parents</option><option value="teacher">Teachers only</option><option value="parent">Parents only</option></select></div>
-              <div><label for="schoolNotificationTitle">Notification title *</label><input id="schoolNotificationTitle" required maxlength="120" placeholder="e.g. School closes early on Friday"></div>
+              <div><label for="schoolNotificationAudience">Send to *</label><select id="schoolNotificationAudience" required><option value="both">All teachers and parents</option><option value="teacher">Teachers only</option><option value="parent">All parents</option><option value="individual_parent">One specific parent</option></select></div>
+              <div id="schoolNotificationParentWrap" class="school-address hidden"><label for="schoolNotificationParent">Select registered parent *</label><select id="schoolNotificationParent"><option value="">Choose a registered parent</option></select></div><div><label for="schoolNotificationTitle">Notification title *</label><input id="schoolNotificationTitle" required maxlength="120" placeholder="e.g. School closes early on Friday"></div>
               <div class="school-address"><label for="schoolNotificationBody">Message *</label><textarea id="schoolNotificationBody" required maxlength="2000" rows="4" placeholder="Write the information you want to share…"></textarea></div>
             </div>
             <div class="school-form-actions"><button class="btn btn-primary" type="submit">Send notification</button><span id="schoolNotificationMessage" class="form-message" role="status"></span></div>
