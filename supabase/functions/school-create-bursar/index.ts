@@ -20,6 +20,9 @@ Deno.serve(async(req:Request)=>{
   const input=await req.json().catch(()=>null);
   if(!input||typeof input!=="object")return reply(400,{error:"Invalid request body."});
   const schoolId=String(input.school_id||""),name=String(input.full_name||"").trim(),email=String(input.email||"").trim().toLowerCase(),password=String(input.password||""),phone=String(input.phone||"").trim();
+  const homeAddress=String(input.home_address||"").trim(),nextKinName=String(input.next_of_kin_name||"").trim(),nextKinRelationship=String(input.next_of_kin_relationship||"").trim(),nextKinPhone=String(input.next_of_kin_phone||"").trim();
+  const photoPath=String(input.photo_path||""),idFrontPath=String(input.id_front_path||""),idBackPath=String(input.id_back_path||"");
+  const safePath=(path:string)=>path.startsWith(schoolId+"/")&&!path.includes("..")&&path.length<500;
   if(!schoolId||!name||name.length>180||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>72||phone.length>40)return reply(400,{error:"Enter the bursar’s name, valid email and a password between 8 and 72 characters."});
   if(manager.role==="school_admin"&&manager.school_id!==schoolId)return reply(403,{error:"You can only create bursar accounts for your own school."});
   if(manager.role==="super_admin"&&manager.school_id&&manager.school_id!==schoolId)return reply(403,{error:"You can only manage the school assigned to your account."});
@@ -35,6 +38,11 @@ Deno.serve(async(req:Request)=>{
   if(profileErr){
    await admin.auth.admin.deleteUser(createdId);
    return reply(500,{error:"Bursar login was created but the school profile could not be saved: "+profileErr.message});
+  }
+  const {error:detailsErr}=await admin.from("bursar_private_details").insert({bursar_id:createdId,school_id:schoolId,home_address:homeAddress,next_of_kin_name:nextKinName,next_of_kin_relationship:nextKinRelationship,next_of_kin_phone:nextKinPhone,photo_path:photoPath,id_front_path:idFrontPath,id_back_path:idBackPath});
+  if(detailsErr){
+   await admin.auth.admin.deleteUser(createdId);
+   return reply(500,{error:"Bursar login was created but confidential staff details could not be saved: "+detailsErr.message});
   }
   return reply(200,{success:true,email,full_name:name,school_id:schoolId,bursar_id:createdId});
  }catch(err){
