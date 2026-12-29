@@ -296,6 +296,9 @@ export function initTeacherManagement({ db, getProfile }) {
 
   $("teacherAttendanceForm")?.addEventListener("submit", saveAttendance);
   $("teacherAssessmentForm")?.addEventListener("submit", saveAssessment);
+  $("teacherLessonPlanForm")?.addEventListener("submit", saveLessonPlan);
+  $("teacherLessonPlanCancelBtn")?.addEventListener("click", resetLessonPlanForm);
+  $("teacherScheduleContent")?.addEventListener("click", handleLessonPlanAction);
   $("addTeacherAssessmentRow")?.addEventListener("click", () => {
     const host = $("teacherAssessmentRows");
     const row = document.createElement("div");
@@ -308,7 +311,7 @@ export function initTeacherManagement({ db, getProfile }) {
     const remove = e.target.closest("[data-remove-assessment]");
     if (remove) remove.closest(".teacher-assessment-row")?.remove();
   });
-  let dashboardStudents=[], dashboardSubjects=[], dashboardClasses=[];
+  let dashboardStudents=[], dashboardSubjects=[], dashboardClasses=[], dashboardTeacherAssignments=[], editingLessonPlanId=null;
   async function loadDashboard(p){
     const host=$("teacherDashboard"); if(!host)return;
     host.classList.toggle("hidden",p.role!=="teacher"); if(p.role!=="teacher")return;
@@ -320,8 +323,8 @@ export function initTeacherManagement({ db, getProfile }) {
         db.from("teacher_assignments").select("class_id,subject_id").eq("school_id",p.school_id).eq("teacher_id",p.id)
       ]);
       if(cr.error)throw cr.error;if(sr.error)throw sr.error;if(lr.error)throw lr.error;
-      dashboardClasses=cr.data||[];dashboardSubjects=sr.data||[];
-      const classIds=[...new Set((lr.data||[]).map(x=>x.class_id))];
+      dashboardClasses=cr.data||[];dashboardSubjects=sr.data||[];dashboardTeacherAssignments=lr.data||[];
+      const classIds=[...new Set(dashboardTeacherAssignments.map(x=>x.class_id).filter(Boolean))];
       let classStudents=[],directStudents=[];
       if(classIds.length){const r=await db.from("students").select("id,full_name,admission_no,class_id,photo_url,active").eq("school_id",p.school_id).eq("active",true).in("class_id",classIds).order("full_name");if(r.error)throw r.error;classStudents=r.data||[];}
       const directIds=assignments.filter(x=>x.teacher_id===p.id).map(x=>x.student_id);
@@ -340,6 +343,8 @@ export function initTeacherManagement({ db, getProfile }) {
       const opts='<option value="">Choose learner</option>'+dashboardStudents.map(s=>'<option value="'+s.id+'">'+esc(s.full_name)+' · '+esc(s.admission_no)+'</option>').join("");
       $("teacherAttendanceStudent").innerHTML=opts;$("teacherAssessmentStudent").innerHTML=opts;
       $("teacherAssessmentSubject").innerHTML='<option value="">General assessment</option>'+dashboardSubjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("");
+      renderLessonPlanOptions();
+      await loadLessonPlans(p);
       $("teacherAttendanceDate").value=today;
       const learnerList=$("teacherLearnerList");
       if(learnerList) learnerList.innerHTML=dashboardStudents.length?'<table><thead><tr><th>#</th><th>Student name</th><th>Admission no.</th><th>Class / grade</th><th>Link</th></tr></thead><tbody>'+dashboardStudents.slice().sort((a,b)=>String(a.full_name||"").localeCompare(String(b.full_name||""))).map((s,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(s.full_name)+'</b></td><td>'+esc(s.admission_no||"—")+'</td><td>'+esc(classMap[s.class_id]||"No class")+'</td><td>Linked to you</td></tr>').join("")+'</tbody></table><p class="muted form-help">Showing '+dashboardStudents.length+' linked student(s).</p>':'<p class="empty">No students are linked to your account yet.</p>';
@@ -347,6 +352,92 @@ export function initTeacherManagement({ db, getProfile }) {
       $("teacherAssessmentRecords").innerHTML=results.length?'<table><thead><tr><th>Date</th><th>Student</th><th>Assessment</th><th>Score</th></tr></thead><tbody>'+results.slice(0,30).map(x=>'<tr><td>'+esc(x.assessment_date)+'</td><td>'+esc(map.get(x.student_id)?.full_name||"Student")+'</td><td>'+esc(x.assessment_name)+'</td><td>'+x.score+' / '+x.max_score+'</td></tr>').join("")+'</tbody></table>':'<p class="empty">No academic results recorded yet.</p>';
     }catch(err){$("teacherDashboardMessage").textContent="Could not load dashboard: "+err.message;}
   }
+
+  function renderLessonPlanOptions(){
+    const classIds=[...new Set(dashboardTeacherAssignments.map(x=>x.class_id).filter(Boolean))];
+    const subjectIds=[...new Set(dashboardTeacherAssignments.map(x=>x.subject_id).filter(Boolean))];
+    const assignedClasses=dashboardClasses.filter(x=>classIds.includes(x.id));
+    const assignedSubjects=dashboardSubjects.filter(x=>subjectIds.includes(x.id));
+    $("teacherLessonClass").innerHTML='<option value="">Choose class</option>'+assignedClasses.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
+    $("teacherLessonSubject").innerHTML='<option value="">Choose subject</option>'+assignedSubjects.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
+  }
+  async function loadLessonPlans(p=getProfile()){
+    if(!p?.school_id||p.role!=="teacher")return;
+    const today=localDateString();
+    const {data,error}=await db.from("teacher_lesson_plans")
+      .select("id,lesson_date,start_time,end_time,topic,notes,class_id,subject_id")
+      .eq("school_id",p.school_id).eq("teacher_id",p.id)
+      .gte("lesson_date",today).order("lesson_date",{ascending:true}).order("start_time",{ascending:true}).limit(100);
+    if(error){$("teacherScheduleContent").innerHTML='<p class="empty">Could not load planned lessons: '+esc(error.message)+'</p>';return;}
+    const classMap=Object.fromEntries(dashboardClasses.map(x=>[x.id,x.name]));
+    const subjectMap=Object.fromEntries(dashboardSubjects.map(x=>[x.id,x.name]));
+    const rows=data||[];
+    $("teacherScheduleContent").innerHTML=rows.length
+      ? '<table><thead><tr><th>Day & date</th><th>Time</th><th>Class</th><th>Subject</th><th>Topic</th><th>Actions</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(new Date(x.lesson_date+"T00:00:00").toLocaleDateString("en-KE",{weekday:"long"}))+'</b><br><small>'+esc(x.lesson_date)+'</small></td><td>'+esc(String(x.start_time).slice(0,5))+' – '+esc(String(x.end_time).slice(0,5))+'</td><td>'+esc(classMap[x.class_id]||"Class")+'</td><td>'+esc(subjectMap[x.subject_id]||"Subject")+'</td><td>'+esc(x.topic||"—")+(x.notes?'<br><small>'+esc(x.notes)+'</small>':'')+'</td><td class="teacher-actions"><button class="btn btn-quiet" type="button" data-lesson-edit="'+x.id+'">Edit</button><button class="btn btn-quiet" type="button" data-lesson-delete="'+x.id+'">Delete</button></td></tr>').join("")+'</tbody></table>'
+      : '<p class="empty">No upcoming lessons planned. Use the form above to schedule your next subject.</p>';
+  }
+  async function saveLessonPlan(e){
+    e.preventDefault();
+    const p=getProfile(),msg=$("teacherLessonPlanMessage"),btn=$("teacherLessonPlanBtn");
+    if(!p?.school_id||p.role!=="teacher")return;
+    const lesson_date=$("teacherLessonDate").value,start_time=$("teacherLessonStart").value,end_time=$("teacherLessonEnd").value;
+    const class_id=$("teacherLessonClass").value,subject_id=$("teacherLessonSubject").value;
+    if(!lesson_date||!start_time||!end_time||!class_id||!subject_id){msg.textContent="Choose the class, subject, day and both lesson times.";return;}
+    if(end_time<=start_time){msg.textContent="Lesson finishing time must be later than the starting time.";return;}
+    const allowed=dashboardTeacherAssignments.some(x=>x.class_id===class_id&&x.subject_id===subject_id);
+    if(!allowed){msg.textContent="Choose a subject and class assigned to your teacher account.";return;}
+    const payload={school_id:p.school_id,teacher_id:p.id,class_id,subject_id,lesson_date,start_time,end_time,topic:$("teacherLessonTopic").value.trim()||null,notes:$("teacherLessonNotes").value.trim()||null};
+    btn.disabled=true;msg.textContent=editingLessonPlanId?"Updating lesson plan…":"Saving lesson plan…";
+    try{
+      const result=editingLessonPlanId
+        ? await db.from("teacher_lesson_plans").update(payload).eq("id",editingLessonPlanId).eq("teacher_id",p.id).eq("school_id",p.school_id)
+        : await db.from("teacher_lesson_plans").insert(payload);
+      if(result.error)throw result.error;
+      msg.textContent=editingLessonPlanId?"Lesson plan updated.":"Next lesson saved successfully.";
+      resetLessonPlanForm();
+      await loadLessonPlans(p);
+    }catch(err){msg.textContent=err.message||"Could not save this lesson plan.";}
+    finally{btn.disabled=false;}
+  }
+  function resetLessonPlanForm(){
+    editingLessonPlanId=null;
+    $("teacherLessonPlanForm")?.reset();
+    $("teacherLessonPlanBtn").textContent="Save next lesson";
+    $("teacherLessonPlanCancelBtn")?.classList.add("hidden");
+    $("teacherLessonPlanMessage").textContent="";
+    if($("teacherLessonDate"))$("teacherLessonDate").min=localDateString();
+  }
+  async function handleLessonPlanAction(e){
+    const edit=e.target.closest("[data-lesson-edit]"),del=e.target.closest("[data-lesson-delete]");
+    if(!edit&&!del)return;
+    const p=getProfile();if(!p?.school_id||p.role!=="teacher")return;
+    const id=(edit||del).dataset.lessonEdit||(del?.dataset.lessonDelete);
+    if(del){
+      if(!window.confirm("Delete this planned lesson?"))return;
+      del.disabled=true;
+      const {error}=await db.from("teacher_lesson_plans").delete().eq("id",id).eq("teacher_id",p.id).eq("school_id",p.school_id);
+      if(error){window.alert("Could not delete lesson: "+error.message);del.disabled=false;return;}
+      await loadLessonPlans(p);return;
+    }
+    const {data,error}=await db.from("teacher_lesson_plans").select("id,lesson_date,start_time,end_time,topic,notes,class_id,subject_id").eq("id",id).eq("teacher_id",p.id).eq("school_id",p.school_id).maybeSingle();
+    if(error||!data){window.alert(error?.message||"Lesson not found.");return;}
+    editingLessonPlanId=data.id;
+    $("teacherLessonDate").value=data.lesson_date;
+    $("teacherLessonStart").value=String(data.start_time).slice(0,5);
+    $("teacherLessonEnd").value=String(data.end_time).slice(0,5);
+    $("teacherLessonClass").value=data.class_id;
+    $("teacherLessonSubject").value=data.subject_id;
+    $("teacherLessonTopic").value=data.topic||"";
+    $("teacherLessonNotes").value=data.notes||"";
+    $("teacherLessonPlanBtn").textContent="Update lesson";
+    $("teacherLessonPlanCancelBtn").classList.remove("hidden");
+    $("teacherLessonPlanMessage").textContent="Editing planned lesson.";
+    $("teacherLessonPlanForm").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function localDateString(){
+    const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  }
+
   async function saveAttendance(e){
     e.preventDefault();const p=getProfile(),msg=$("teacherAttendanceMessage"),btn=$("teacherAttendanceBtn"),student_id=$("teacherAttendanceStudent").value;
     if(!student_id){msg.textContent="Choose a learner.";return;}btn.disabled=true;msg.textContent="Saving attendance…";
