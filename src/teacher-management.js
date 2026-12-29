@@ -1,3 +1,5 @@
+import { Upload } from "tus-js-client";
+
 export function initTeacherManagement({ db, getProfile }) {
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -546,7 +548,7 @@ export function initTeacherManagement({ db, getProfile }) {
     const p=getProfile(),msg=$("teacherVideoMessage"),btn=$("teacherVideoBtn"),file=$("teacherVideoFile").files?.[0],classId=$("teacherVideoClass").value;
     if(!file||(!["video/mp4","application/mp4"].includes(file.type)&&!file.name.toLowerCase().endsWith(".mp4"))||file.size>200*1024*1024){msg.textContent="Choose an MP4 video no larger than 200 MB.";return;}
     if(!dashboardClasses.some(x=>x.id===classId)){msg.textContent="Choose one of your assigned classes.";return;}
-    if(!window.tus?.Upload){msg.textContent="The resumable uploader did not load. Refresh the page and try again.";return;}
+    
     btn.disabled=true;btn.textContent="Uploading…";let path="",uploaded=false;
     const startedAt=Date.now();
     try{
@@ -555,7 +557,7 @@ export function initTeacherManagement({ db, getProfile }) {
       if(sessionError)throw sessionError;
       const token=sessionData?.session?.access_token;
       if(!token)throw new Error("Your session has expired. Sign in again.");
-      const upload=new window.tus.Upload(file,{
+      const upload=new Upload(file,{
         endpoint:"https://zbgefxsshxcaqnemijfq.supabase.co/storage/v1/upload/resumable",
         retryDelays:[0,1000,3000,5000,10000,20000],
         chunkSize:8*1024*1024,
