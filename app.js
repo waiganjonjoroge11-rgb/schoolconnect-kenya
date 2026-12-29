@@ -450,16 +450,39 @@ async function sendSchoolNotification(event) {
   if (button) button.disabled = true;
   message.textContent = "Sending notifications…";
   try {
-    const { data: recipients, error: recipientError } = await db.from("profiles")
-      .select("id").eq("school_id",p.school_id).eq("active",true).in("role",roles).neq("id",p.id)
-      .eq(audience === "individual_parent" ? "id" : "school_id", audience === "individual_parent" ? selectedParentId : p.school_id).limit(1000);
-    if (recipientError) throw recipientError;
-    if (!recipients?.length) {
-      message.textContent = "No active " + (audience === "both" ? "teachers or parents" : audience + "s") + " were found in this school.";
+    let recipientIds = [];
+    if (audience === "parent" || audience === "individual_parent" || audience === "both") {
+      const { data: links, error: linksError } = await db.from("student_guardian_invites")
+        .select("accepted_parent_id").eq("school_id",p.school_id).not("accepted_parent_id","is",null).limit(5000);
+      if (linksError) throw linksError;
+      const linkedIds = [...new Set((links || []).map(x => x.accepted_parent_id).filter(Boolean))];
+      if (audience === "individual_parent") {
+        if (!linkedIds.includes(selectedParentId)) throw new Error("The selected parent is not registered with this school. Refresh the parent list and try again.");
+        recipientIds.push(selectedParentId);
+      } else recipientIds.push(...linkedIds);
+      if (linkedIds.length) {
+        const { data: activeParents, error: activeError } = await db.from("profiles")
+          .select("id").in("id",linkedIds).eq("active",true).eq("role","parent");
+        if (activeError) throw activeError;
+        const activeIds = new Set((activeParents || []).map(x => x.id));
+        recipientIds = recipientIds.filter(id => activeIds.has(id));
+      } else recipientIds = [];
+    }
+    if (audience === "teacher" || audience === "both") {
+      const { data: teachers, error: teacherError } = await db.from("profiles")
+        .select("id").eq("school_id",p.school_id).eq("active",true).eq("role","teacher").neq("id",p.id).limit(1000);
+      if (teacherError) throw teacherError;
+      recipientIds.push(...(teachers || []).map(x => x.id));
+    }
+    recipientIds = [...new Set(recipientIds)].filter(id => id !== p.id);
+    if (!recipientIds.length) {
+      message.textContent = audience === "individual_parent"
+        ? "The selected parent account is not active or is no longer linked to this school."
+        : "No active registered " + (audience === "both" ? "teachers or parents" : audience + "s") + " were found in this school.";
       return;
     }
-    const rows = recipients.map(x => ({
-      school_id:p.school_id, recipient_id:x.id, title, body,
+    const rows = recipientIds.map(id => ({
+      school_id:p.school_id, recipient_id:id, title, body,
       notification_type:"school_announcement"
     }));
     const { error } = await db.from("notifications").insert(rows);
@@ -512,12 +535,26 @@ async function loadAnnouncements() {
   const parentSelect = $("schoolNotificationParent");
   if (parentSelect && p?.school_id && (p.role === "school_admin" || p.role === "super_admin")) {
     parentSelect.innerHTML = '<option value="">Loading registered parents…</option>';
-    const { data: parents, error: parentError } = await db.from("profiles")
-      .select("id,full_name,email").eq("school_id", p.school_id).eq("role", "parent").eq("active", true)
-      .order("full_name").limit(1000);
-    parentSelect.innerHTML = '<option value="">Choose a registered parent</option>' +
-      (parents || []).map(parent => '<option value="' + esc(parent.id) + '">' + esc(parent.full_name || parent.email || "Parent") + (parent.email ? ' · ' + esc(parent.email) : '') + '</option>').join("");
-    if (parentError) parentSelect.innerHTML = '<option value="">Could not load parents</option>';
+    const { data: links, error: linkError } = await db.from("student_guardian_invites")
+      .select("accepted_parent_id,parent_email").eq("school_id",p.school_id).not("accepted_parent_id","is",null).limit(5000);
+    if (linkError) {
+      parentSelect.innerHTML = '<option value="">Could not load registered parents: ' + esc(linkError.message) + '</option>';
+    } else {
+      const ids = [...new Set((links || []).map(x => x.accepted_parent_id).filter(Boolean))];
+      let parents = [];
+      if (ids.length) {
+        const { data, error: profileError } = await db.from("profiles")
+          .select("id,full_name,email,active").in("id",ids).eq("role","parent").eq("active",true).order("full_name").limit(1000);
+        if (profileError) {
+          parentSelect.innerHTML = '<option value="">Could not load parent profiles: ' + esc(profileError.message) + '</option>';
+        } else parents = data || [];
+      }
+      if (ids.length === 0 || parents.length || !parentSelect.innerHTML.includes("Could not load")) {
+        parentSelect.innerHTML = '<option value="">Choose a registered parent (' + parents.length + ')</option>' +
+          parents.map(parent => '<option value="' + esc(parent.id) + '">' + esc(parent.full_name || parent.email || "Parent") + (parent.email ? ' · ' + esc(parent.email) : '') + '</option>').join("") +
+          (parents.length ? '' : '<option value="" disabled>No linked parent accounts found for this school</option>');
+      }
+    }
   }
   let q = db.from("announcements").select("id,title,body,priority,published_at").order("published_at",{ascending:false}).limit(8);
   if (currentProfile.school_id) q=q.eq("school_id",currentProfile.school_id);
