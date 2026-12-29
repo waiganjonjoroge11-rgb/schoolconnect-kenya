@@ -407,7 +407,7 @@ export function initTeacherManagement({ db, getProfile }) {
     $("teacherLessonPlanBtn").textContent="Save next lesson";
     $("teacherLessonPlanCancelBtn")?.classList.add("hidden");
     $("teacherLessonPlanMessage").textContent="";
-    if($("teacherLessonDate"))$("teacherLessonDate").min=localDateString();
+    if($("teacherLessonDate")){$("teacherLessonDate").min=localDateString();$("teacherLessonDate").value=localDateString();}
   }
   async function handleLessonPlanAction(e){
     const edit=e.target.closest("[data-lesson-edit]"),del=e.target.closest("[data-lesson-delete]");
