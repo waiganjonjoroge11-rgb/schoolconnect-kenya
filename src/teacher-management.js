@@ -542,15 +542,46 @@ export function initTeacherManagement({ db, getProfile }) {
     host.innerHTML=teacherVideos.length?'<table><thead><tr><th>Video</th><th>Subject</th><th>Class</th><th></th></tr></thead><tbody>'+teacherVideos.map(v=>'<tr><td>'+esc(v.title)+'</td><td>'+esc(v.subject)+'</td><td>'+esc(names[v.class_id]||"Class")+'</td><td><button type="button" class="btn btn-quiet" data-video-delete="'+v.id+'">Remove</button></td></tr>').join("")+'</tbody></table>':'<p class="empty">No videos uploaded yet.</p>';
   }
   async function uploadTeacherVideo(e){
-    e.preventDefault();const p=getProfile(),msg=$("teacherVideoMessage"),btn=$("teacherVideoBtn"),file=$("teacherVideoFile").files?.[0],classId=$("teacherVideoClass").value;
-    if(!file||file.type!=="video/mp4"||file.size>200*1024*1024){msg.textContent="Choose an MP4 video no larger than 200 MB.";return;}
+    e.preventDefault();
+    const p=getProfile(),msg=$("teacherVideoMessage"),btn=$("teacherVideoBtn"),file=$("teacherVideoFile").files?.[0],classId=$("teacherVideoClass").value;
+    if(!file||(!["video/mp4","application/mp4"].includes(file.type)&&!file.name.toLowerCase().endsWith(".mp4"))||file.size>200*1024*1024){msg.textContent="Choose an MP4 video no larger than 200 MB.";return;}
     if(!dashboardClasses.some(x=>x.id===classId)){msg.textContent="Choose one of your assigned classes.";return;}
-    btn.disabled=true;msg.textContent="Uploading video…";let path="";
-    try{path=p.school_id+"/"+p.id+"/"+crypto.randomUUID()+".mp4";
-      const {error:up}=await db.storage.from("teacher-videos").upload(path,file,{contentType:"video/mp4"});if(up)throw up;
+    if(!window.tus?.Upload){msg.textContent="The resumable uploader did not load. Refresh the page and try again.";return;}
+    btn.disabled=true;btn.textContent="Uploading…";let path="",uploaded=false;
+    const startedAt=Date.now();
+    try{
+      path=p.school_id+"/"+p.id+"/"+crypto.randomUUID()+".mp4";
+      const {data:sessionData,error:sessionError}=await db.auth.getSession();
+      if(sessionError)throw sessionError;
+      const token=sessionData?.session?.access_token;
+      if(!token)throw new Error("Your session has expired. Sign in again.");
+      const upload=new window.tus.Upload(file,{
+        endpoint:"https://zbgefxsshxcaqnemijfq.supabase.co/storage/v1/upload/resumable",
+        retryDelays:[0,1000,3000,5000,10000,20000],
+        chunkSize:8*1024*1024,
+        headers:{authorization:"Bearer "+token,apikey:"sb_publishable_lH8PGmgmhcoG-2s20wTPyw_zOrp3WIV"},
+        metadata:{bucketName:"teacher-videos",objectName:path,contentType:"video/mp4",cacheControl:"3600"},
+        uploadDataDuringCreation:true,
+        removeFingerprintOnSuccess:true,
+        onError(error){msg.textContent="Upload paused: "+(error.message||"network issue")+". Retrying may resume automatically.";},
+        onProgress(bytesUploaded,bytesTotal){
+          const percent=Math.min(100,Math.round(bytesUploaded/bytesTotal*100));
+          const seconds=Math.max(1,(Date.now()-startedAt)/1000);
+          const speed=(bytesUploaded/1024/1024/seconds).toFixed(1);
+          msg.textContent="Uploading "+percent+"% · "+speed+" MB/s · "+(bytesUploaded/1024/1024).toFixed(1)+" of "+(bytesTotal/1024/1024).toFixed(1)+" MB";
+        },
+        onSuccess(){uploaded=true;}
+      });
+      const previous=await upload.findPreviousUploads();
+      if(previous.length)upload.resumeFromPreviousUpload(previous[0]);
+      await new Promise((resolve,reject)=>{upload.options.onSuccess=resolve;upload.options.onError=reject;upload.start();});
       const {error}=await db.from("learning_videos").insert({school_id:p.school_id,teacher_id:p.id,class_id:classId,title:$("teacherVideoTitle").value.trim(),subject:$("teacherVideoSubject").value.trim(),description:$("teacherVideoDescription").value.trim()||null,file_path:path,file_name:file.name,status:"published"});
-      if(error)throw error;msg.textContent="Video published to the selected class.";e.target.reset();await loadTeacherVideos(p);
-    }catch(err){if(path)await db.storage.from("teacher-videos").remove([path]);msg.textContent=err.message||"Video upload failed.";}finally{btn.disabled=false;}
+      if(error)throw error;
+      msg.textContent="Upload complete. Video published to the selected class.";e.target.reset();await loadTeacherVideos(p);
+    }catch(err){
+      if(path&&!uploaded)await db.storage.from("teacher-videos").remove([path]);
+      msg.textContent=err.message||"Video upload failed. Check your connection and try again.";
+    }finally{btn.disabled=false;btn.textContent="Upload and publish video";}
   }
   async function deleteTeacherVideo(e){
     const b=e.target.closest("[data-video-delete]");if(!b)return;const v=teacherVideos.find(x=>x.id===b.dataset.videoDelete);if(!v||!confirm("Remove this video lesson?"))return;
