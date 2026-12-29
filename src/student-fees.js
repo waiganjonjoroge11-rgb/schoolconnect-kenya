@@ -28,6 +28,7 @@ export function initStudentFees({db,getProfile}) {
   $("parentPaymentForm")?.classList.toggle("hidden",!parent);
   $("schoolPaymentSettings")?.classList.toggle("hidden",!(p.role==="school_admin"||(p.role==="super_admin"&&!!p.school_id)));
   if(p.school_id) await loadSchoolPaymentSettings();
+  if(parent){ await loadFees(); return; }
   await loadStudents();
   await loadFees();
  }
