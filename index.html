@@ -104,7 +104,8 @@
         <nav class="tabs" aria-label="Dashboard sections">
           <button class="tab active" data-panel="overview">Overview</button>
           <button id="schoolsTab" class="tab hidden" data-panel="schools">Schools</button>
-          <button id="studentsTab" class="tab hidden" data-panel="students">Students</button>\n          <button id="studentTab" class="tab hidden" data-panel="student">Students Dashboard</button>
+          <button id="studentsTab" class="tab hidden" data-panel="students">Students</button>
+          <button id="studentTab" class="tab hidden" data-panel="student">Students Dashboard</button>
           <button id="parentAccountsTab" class="tab hidden" data-panel="parent-accounts">Parent Accounts</button>
           <button id="teacherTab" class="tab hidden" data-panel="teachers">Teachers Dashboard</button>
           <button id="parentTab" class="tab hidden" data-panel="parent">My children & results</button>
@@ -250,7 +251,8 @@
               <p class="muted form-help">Published homework appears in the linked children’s learning view. Drafts stay private until published.</p>
               <form id="teacherHomeworkForm" class="school-form">
                 <div class="school-form-grid">
-                  <div><label for="teacherHomeworkType">Work type *</label><select id="teacherHomeworkType"><option value="homework">Homework</option><option value="assignment">Assignment</option></select></div>\n                  <div><label for="teacherHomeworkTitle">Homework title *</label><input id="teacherHomeworkTitle" required maxlength="160" placeholder="e.g. Exercise 4"></div>
+                  <div><label for="teacherHomeworkType">Work type *</label><select id="teacherHomeworkType"><option value="homework">Homework</option><option value="assignment">Assignment</option></select></div>
+                  <div><label for="teacherHomeworkTitle">Homework title *</label><input id="teacherHomeworkTitle" required maxlength="160" placeholder="e.g. Exercise 4"></div>
                   <div><label for="teacherHomeworkSubject">Subject *</label><input id="teacherHomeworkSubject" required maxlength="120" placeholder="e.g. Mathematics"></div>
                   <div><label for="teacherHomeworkClass">Class / grade *</label><select id="teacherHomeworkClass" required><option value="">Choose class</option></select></div>
                   <div><label for="teacherHomeworkDueDate">Submission deadline *</label><input id="teacherHomeworkDueDate" type="date" required></div>
