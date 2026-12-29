@@ -30,7 +30,7 @@ export function initStudentDashboard({db,getProfile}){
  async function createAccount(e){
   e.preventDefault();const p=getProfile(),msg=$("studentAccountMessage"),btn=$("studentAccountBtn");
   const student_id=$("studentAccountStudent").value,email=$("studentAccountEmail").value.trim().toLowerCase(),password=$("studentAccountPassword").value;
-  if(!student_id||!/^\\S+@\\S+\\.\\S+$/.test(email)||password.length<8){msg.textContent="Choose a student and enter a valid email and password of at least 8 characters.";return;}
+  if(!student_id||!(email.includes("@")&&email.split("@")[1]?.includes("."))||password.length<8){msg.textContent="Choose a student and enter a valid email and password of at least 8 characters.";return;}
   btn.disabled=true;msg.textContent="Creating student login…";
   try{const {data,error}=await db.functions.invoke("student-account-create",{body:{school_id:p.school_id,student_id,email,password}});if(error)throw error;if(data?.error)throw new Error(data.error);msg.textContent="Student account created. Give the student the email and password to sign in.";e.target.reset();}
   catch(err){msg.textContent=err.message||"Could not create student account.";}finally{btn.disabled=false;}
