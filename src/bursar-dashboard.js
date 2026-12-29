@@ -6,11 +6,22 @@ export function initBursarDashboard({ db, getProfile }) {
   let busy = false;
 
   $("bursarRefreshBtn")?.addEventListener("click", load);
+  $("bursarCreateInvoiceBtn")?.addEventListener("click", () => openFeeWorkspace("invoice"));
+  $("bursarRecordPaymentBtn")?.addEventListener("click", () => openFeeWorkspace("payment"));
   $("bursarPendingPayments")?.addEventListener("click", handlePaymentAction);
+
+  function openFeeWorkspace(section) {
+    const profile = getProfile();
+    if (!["bursar","school_admin"].includes(profile?.role)) return;
+    const feesTab = document.querySelector('[data-panel="fees"]');
+    feesTab?.click();
+    const target = section === "payment" ? $("feePaymentForm") : $("feeInvoiceForm");
+    target?.scrollIntoView({ behavior:"smooth", block:"start" });
+  }
 
   async function load() {
     const profile = getProfile();
-    if (!profile || profile.role !== "bursar" || !profile.school_id) return;
+    if (!profile || !["bursar","school_admin"].includes(profile.role) || !profile.school_id) return;
     if (busy) return;
     busy = true;
     $("bursarMessage").textContent = "";
@@ -77,7 +88,7 @@ export function initBursarDashboard({ db, getProfile }) {
     const button = event.target.closest("[data-payment-action]");
     if (!button) return;
     const profile = getProfile();
-    if (profile?.role !== "bursar" || !profile.school_id) return;
+    if (!["bursar","school_admin"].includes(profile?.role) || !profile.school_id) return;
     const action = button.dataset.paymentAction;
     const id = button.dataset.paymentId;
     if (!id || !["verify","reject"].includes(action)) return;
