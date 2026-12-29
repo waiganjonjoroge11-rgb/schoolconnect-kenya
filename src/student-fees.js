@@ -202,11 +202,13 @@ export function initStudentFees({db,getProfile}) {
   let q=db.from("fee_invoices").select("id,school_id,invoice_number,term,academic_year,amount_due,due_date,student_id,description").order("created_at",{ascending:false}).limit(300);if(p.school_id)q=q.eq("school_id",p.school_id);
   const {data,error}=await q;if(error){host.innerHTML='<p class="empty">Could not load invoices: '+esc(error.message)+'</p>';return;}invoices=data||[];
   const ids=[...new Set(invoices.map(i=>i.student_id))];let paid={};
-  if(ids.length){const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");(ps||[]).forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});}
+  let staffPayments=[];
+  if(ids.length){const {data:ps}=await db.from("fee_payments").select("id,invoice_id,student_id,amount,payment_method,transaction_reference,receipt_url,status,created_at").in("student_id",ids).order("created_at",{ascending:false});staffPayments=ps||[];staffPayments.filter(x=>x.status==="verified").forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});}
   const smap=Object.fromEntries(students.map(s=>[s.id,s]));
   host.innerHTML=invoices.length?'<table><thead><tr><th>Invoice</th><th>Student</th><th>Term/year</th><th>Due</th><th>Paid</th><th>Balance</th><th>Text</th></tr></thead><tbody>'+
    invoices.map(i=>{const v=Number(paid[i.id]||0);return '<tr><td>'+esc(i.invoice_number)+'</td><td>'+esc(smap[i.student_id]?.full_name||i.student_id)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td><td><button class="btn btn-quiet" type="button" data-invoice-edit="'+i.id+'">Edit text</button></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been created yet.</p>';
   $("paymentInvoice").innerHTML='<option value="">Choose invoice</option>'+invoices.map(i=>'<option value="'+i.id+'">'+esc(i.invoice_number)+' · '+kes(i.amount_due)+'</option>').join("");
+  if(staffPayments.length){const rows=await Promise.all(staffPayments.map(async x=>{let url="";if(x.receipt_url){const {data:u}=await db.storage.from("parent-payment-receipts").createSignedUrl(x.receipt_url,3600);url=u?.signedUrl||"";}const student=smap[x.student_id]?.full_name||students.find(s=>s.id===x.student_id)?.full_name||"Student";return '<tr><td>'+esc(student)+'</td><td>'+kes(x.amount)+'</td><td>'+esc(x.payment_method)+'</td><td>'+esc(x.transaction_reference||"—")+'</td><td>'+esc(x.status==="submitted"?"Awaiting verification":x.status)+'</td><td>'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">View receipt</a>':"—")+'</td><td>'+new Date(x.created_at).toLocaleDateString("en-KE")+'</td></tr>';}));host.insertAdjacentHTML("beforeend",'<h3>Parent payment submissions</h3><div class="table-wrap"><table><thead><tr><th>Student</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Receipt</th><th>Date</th></tr></thead><tbody>'+rows.join("")+'</tbody></table></div>');}
  }
  function generateInvoiceText(){
   const sid=$("invoiceStudent").value,student=students.find(s=>s.id===sid);
@@ -273,18 +275,27 @@ export function initStudentFees({db,getProfile}) {
   const ids=[...new Set((links||[]).map(x=>x.student_id))];if(!ids.length){host.innerHTML='<p class="empty">No children linked yet. Ask the school to invite your account email.</p>';parentInvoices=[];return;}
   const {data:rows,error}=await db.from("fee_invoices").select("id,school_id,student_id,invoice_number,term,academic_year,amount_due").in("student_id",ids).order("created_at",{ascending:false});
   if(error){host.innerHTML='<p class="empty">Could not load fee statements: '+esc(error.message)+'</p>';return;}parentInvoices=rows||[];
-  const {data:ps}=await db.from("fee_payments").select("invoice_id,student_id,amount").in("student_id",ids).eq("status","verified");const paid={};(ps||[]).forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});
+  const {data:ps}=await db.from("fee_payments").select("id,invoice_id,student_id,amount,status,receipt_url,transaction_reference,created_at").in("student_id",ids).order("created_at",{ascending:false});const paid={};(ps||[]).filter(x=>x.status==="verified").forEach(x=>{if(x.invoice_id)paid[x.invoice_id]=(paid[x.invoice_id]||0)+Number(x.amount);});
+  const parentPaymentRows=await Promise.all((ps||[]).map(async x=>{let receipt="";if(x.receipt_url){const {data:u}=await db.storage.from("parent-payment-receipts").createSignedUrl(x.receipt_url,3600);receipt=u?.signedUrl||"";}return {...x,receipt};}));
   const {data:children}=await db.from("students").select("id,full_name,admission_no").in("id",ids);const smap=Object.fromEntries((children||[]).map(s=>[s.id,s]));
   host.innerHTML=parentInvoices.length?'<table><thead><tr><th>Child</th><th>Invoice</th><th>Term</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+
    parentInvoices.map(i=>{const v=Number(paid[i.id]||0);return '<tr><td><b>'+esc(smap[i.student_id]?.full_name||"Student")+'</b><br><small>'+esc(smap[i.student_id]?.admission_no||"")+'</small></td><td>'+esc(i.invoice_number)+'</td><td>'+esc(i.term)+' '+i.academic_year+'</td><td>'+kes(i.amount_due)+'</td><td>'+kes(v)+'</td><td><b>'+kes(Math.max(0,Number(i.amount_due)-v))+'</b></td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No fee invoices have been issued for your linked children.</p>';
   $("parentPaymentInvoice").innerHTML='<option value="">Choose invoice</option>'+parentInvoices.map(i=>'<option value="'+i.id+'">'+esc(smap[i.student_id]?.full_name||"Student")+' · '+esc(i.invoice_number)+'</option>').join("");
+  const history=parentPaymentRows.length?'<h3>Payment submissions</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Receipt</th></tr></thead><tbody>'+parentPaymentRows.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleDateString("en-KE")+'</td><td>'+kes(x.amount)+'</td><td>'+esc(x.payment_method)+'</td><td>'+esc(x.transaction_reference||"—")+'</td><td>'+esc(x.status==="verified"?"Verified":x.status==="submitted"?"Awaiting verification":x.status)+'</td><td>'+(x.receipt?'<a href="'+esc(x.receipt)+'" target="_blank" rel="noopener">View receipt</a>':"—")+'</td></tr>').join("")+'</tbody></table></div>':'';
+  host.insertAdjacentHTML("beforeend",history);
  }
  async function submitParentPayment(e){
-  e.preventDefault();const p=getProfile(),btn=$("submitParentPaymentBtn");if(p?.role!=="parent")return;btn.disabled=true;
-  try{const iid=$("parentPaymentInvoice").value,inv=parentInvoices.find(x=>x.id===iid),amount=Number($("parentPaymentAmount").value);if(!inv||!Number.isFinite(amount)||amount<=0)throw new Error("Choose an invoice and enter the amount paid.");
-   const {error}=await db.from("fee_payments").insert({school_id:inv.school_id,student_id:inv.student_id,invoice_id:inv.id,amount,currency:"KES",payment_method:$("parentPaymentMethod").value,transaction_reference:$("parentPaymentReference").value.trim()||null,receipt_url:$("parentPaymentReceiptUrl").value.trim()||null,status:"submitted",submitted_by:p.id});
-   if(error)throw error;$("parentPaymentForm").reset();$("parentPaymentMessage").textContent="Payment submitted for school verification. Your balance updates after confirmation.";await loadParentFees();
-  }catch(err){$("parentPaymentMessage").textContent=err?.message||"Could not submit payment.";}finally{btn.disabled=false;}
+  e.preventDefault();const p=getProfile(),btn=$("submitParentPaymentBtn"),msg=$("parentPaymentMessage"),file=$("parentPaymentReceiptFile")?.files?.[0];if(p?.role!=="parent")return;btn.disabled=true;let uploadedPath=null;
+  try{
+   const iid=$("parentPaymentInvoice").value,inv=parentInvoices.find(x=>x.id===iid),amount=Number($("parentPaymentAmount").value);
+   if(!inv||!Number.isFinite(amount)||amount<=0)throw new Error("Choose an invoice and enter the amount paid.");
+   if(file&&(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>10*1024*1024))throw new Error("Upload a JPG, PNG, WEBP or PDF receipt up to 10 MB.");
+   let receiptPath=null;
+   if(file){msg.textContent="Uploading payment receipt…";const ext=file.type==="application/pdf"?"pdf":file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";uploadedPath=inv.school_id+"/"+inv.student_id+"/"+crypto.randomUUID()+"."+ext;const {error:up}=await db.storage.from("parent-payment-receipts").upload(uploadedPath,file,{upsert:false,contentType:file.type});if(up)throw up;receiptPath=uploadedPath;}
+   msg.textContent="Submitting payment for school verification…";
+   const {error}=await db.from("fee_payments").insert({school_id:inv.school_id,student_id:inv.student_id,invoice_id:inv.id,amount,currency:"KES",payment_method:$("parentPaymentMethod").value,transaction_reference:$("parentPaymentReference").value.trim()||null,receipt_url:receiptPath,status:"submitted",submitted_by:p.id});
+   if(error)throw error;$("parentPaymentForm").reset();msg.textContent="Payment submitted. School management and the bursar have been notified. Your balance updates after verification.";await loadParentFees();
+  }catch(err){if(uploadedPath)await db.storage.from("parent-payment-receipts").remove([uploadedPath]);msg.textContent=err?.message||"Could not submit payment.";}finally{btn.disabled=false;}
  }
  return {load};
 }
