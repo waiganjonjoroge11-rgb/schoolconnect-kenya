@@ -245,6 +245,23 @@
               <h3 class="teacher-section-title">My upcoming lessons</h3>
               <div id="teacherScheduleContent" class="table-wrap"><p class="empty">Your planned lessons will appear here.</p></div>
             </section>
+            <section class="teacher-lesson-planner">
+              <p class="eyebrow">STUDENT LEARNING</p><h3>Create homework</h3>
+              <p class="muted form-help">Published homework appears in the linked children’s learning view. Drafts stay private until published.</p>
+              <form id="teacherHomeworkForm" class="school-form">
+                <div class="school-form-grid">
+                  <div><label for="teacherHomeworkTitle">Homework title *</label><input id="teacherHomeworkTitle" required maxlength="160" placeholder="e.g. Exercise 4"></div>
+                  <div><label for="teacherHomeworkSubject">Subject *</label><input id="teacherHomeworkSubject" required maxlength="120" placeholder="e.g. Mathematics"></div>
+                  <div><label for="teacherHomeworkClass">Class / grade *</label><select id="teacherHomeworkClass" required><option value="">Choose class</option></select></div>
+                  <div><label for="teacherHomeworkDueDate">Submission deadline *</label><input id="teacherHomeworkDueDate" type="date" required></div>
+                  <div><label for="teacherHomeworkStatus">Visibility *</label><select id="teacherHomeworkStatus"><option value="published">Publish to students</option><option value="draft">Save as draft</option></select></div>
+                  <div class="school-address"><label for="teacherHomeworkInstructions">Homework instructions *</label><textarea id="teacherHomeworkInstructions" required maxlength="5000" rows="5" placeholder="Write the questions, tasks and instructions for students"></textarea></div>
+                </div>
+                <div class="school-form-actions"><button id="teacherHomeworkBtn" class="btn btn-primary" type="submit">Save homework</button><button id="teacherHomeworkCancelBtn" class="btn btn-quiet hidden" type="button">Cancel edit</button><span id="teacherHomeworkMessage" class="form-message" role="status"></span></div>
+              </form>
+              <h3 class="teacher-section-title">Homework I created</h3>
+              <div id="teacherHomeworkContent" class="table-wrap"><p class="empty">Your homework will appear here.</p></div>
+            </section>
             <div class="teacher-work-grid">
               <form id="teacherAttendanceForm" class="school-form"><p class="eyebrow">DAILY REGISTER</p><h3>Record attendance</h3>
                 <label for="teacherAttendanceStudent">Student *</label><select id="teacherAttendanceStudent" required></select>
@@ -321,7 +338,9 @@
           <div id="parentChildrenContent" class="teacher-learners"><p class="empty">Loading your linked children…</p></div>
           <h3 class="teacher-section-title">Children’s invoices and fee balances</h3>
           <div id="parentInvoicesContent" class="table-wrap"><p class="empty">Your children’s invoices will appear here.</p></div>
-          <h3 class="teacher-section-title">Assessment results</h3>
+          <h3 class="teacher-section-title">Homework for my children</h3>
+           <div id="parentHomeworkContent" class="table-wrap"><p class="empty">Published homework will appear here.</p></div>
+           <h3 class="teacher-section-title">Assessment results</h3>
           <div id="parentAssessmentContent" class="table-wrap"><p class="empty">Assessment results will appear here.</p></div>
         </section>
         <section id="panel-announcements" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">SCHOOL COMMUNITY</p><h2>Announcements</h2></div></div><div id="announcementsContent" class="feed"></div></section>
