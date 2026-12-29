@@ -135,7 +135,7 @@
           <div class="panel-heading school-list-heading"><div><p class="eyebrow">DIRECTORY</p><h2>Registered schools</h2></div><button id="refreshSchoolsBtn" class="btn btn-quiet" type="button">Refresh</button></div>
           <div id="schoolsContent" class="table-wrap"><p class="empty">Loading schools…</p></div>
         </section>
-        <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
+        <section id="panel-overview" class="panel"><section id="notificationsPanel" class="notification-panel hidden"><div class="panel-heading"><div><p class="eyebrow">YOUR SCHOOL MESSAGES</p><h2>Notifications</h2><p id="notificationUnreadCount" class="muted">Loading…</p></div><button id="notificationsRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div><div id="notificationsContent" class="feed"><p class="empty">Your notifications will appear here.</p></div></section><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
         <section id="panel-students" class="panel hidden">
           <div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Student registration</h2></div><button id="studentRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
           <section id="classAdminTools" class="school-form hidden" aria-label="Class and grade management">
@@ -351,7 +351,19 @@
            <h3 class="teacher-section-title">Assessment results</h3>
           <div id="parentAssessmentContent" class="table-wrap"><p class="empty">Assessment results will appear here.</p></div>
         </section>
-        <section id="panel-announcements" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">SCHOOL COMMUNITY</p><h2>Announcements</h2></div></div><div id="announcementsContent" class="feed"></div></section>
+        <section id="panel-announcements" class="panel hidden">
+          <div class="panel-heading"><div><p class="eyebrow">SCHOOL COMMUNITY</p><h2>Announcements & notifications</h2><p class="muted">Send a message directly to every active teacher, parent, or both groups in this school.</p></div></div>
+          <form id="schoolNotificationForm" class="school-form hidden">
+            <p class="eyebrow">SEND SCHOOL NOTIFICATION</p><h3>Message teachers and parents</h3>
+            <div class="school-form-grid">
+              <div><label for="schoolNotificationAudience">Send to *</label><select id="schoolNotificationAudience" required><option value="both">All teachers and parents</option><option value="teacher">Teachers only</option><option value="parent">Parents only</option></select></div>
+              <div><label for="schoolNotificationTitle">Notification title *</label><input id="schoolNotificationTitle" required maxlength="120" placeholder="e.g. School closes early on Friday"></div>
+              <div class="school-address"><label for="schoolNotificationBody">Message *</label><textarea id="schoolNotificationBody" required maxlength="2000" rows="4" placeholder="Write the information you want to share…"></textarea></div>
+            </div>
+            <div class="school-form-actions"><button class="btn btn-primary" type="submit">Send notification</button><span id="schoolNotificationMessage" class="form-message" role="status"></span></div>
+          </form>
+          <div class="panel-heading"><div><p class="eyebrow">RECENT MESSAGES</p><h3>School announcements</h3></div></div><div id="announcementsContent" class="feed"></div>
+        </section>
         <section id="panel-messages" class="panel hidden"><div class="panel-heading"><div><p class="eyebrow">COMMUNICATION</p><h2>Messages</h2></div></div><div id="messagesContent" class="feed"><p class="empty">Your secure messages will appear here.</p></div></section>
       </section>
     </main>
