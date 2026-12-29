@@ -356,7 +356,7 @@ export function initTeacherManagement({ db, getProfile }) {
   function renderLessonPlanOptions(){
     $("teacherLessonClass").innerHTML='<option value="">No specific class</option>'+dashboardClasses.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join("");
     const dateInput=$("teacherLessonDate");if(dateInput){dateInput.min=localDateString();if(!dateInput.value)dateInput.value=localDateString();}
-    const hint=$("teacherLessonPlannerHint");if(hint)hint.textContent=(!assignedClasses.length||!assignedSubjects.length)?"Your school has not assigned a subject and class to you yet. Ask school management to link your teaching subjects and classes first.":"You can plan lessons only for the subjects and classes assigned to your teacher account.";
+    const hint=$("teacherLessonPlannerHint");if(hint)hint.textContent="Enter the subject you will teach. Select a class if the lesson is for a specific class.";
   }
   async function loadLessonPlans(p=getProfile()){
     if(!p?.school_id||p.role!=="teacher")return;
