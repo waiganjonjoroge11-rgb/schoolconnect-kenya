@@ -113,18 +113,49 @@ export function initBursarDashboard({ db, getProfile }) {
     const email = $("bursarAccountEmail").value.trim().toLowerCase();
     const password = $("bursarAccountPassword").value;
     const phone = $("bursarAccountPhone").value.trim();
+    const home_address = $("bursarHomeAddress").value.trim();
+    const next_of_kin_name = $("bursarNextOfKinName").value.trim();
+    const next_of_kin_relationship = $("bursarNextOfKinRelationship").value.trim();
+    const next_of_kin_phone = $("bursarNextOfKinPhone").value.trim();
+    const photo = $("bursarAccountPhoto").files?.[0];
+    const idFront = $("bursarIdFront").files?.[0];
+    const idBack = $("bursarIdBack").files?.[0];
+    const allowed = ["image/jpeg","image/png","image/webp","application/pdf"];
+    const validFile = file => !!file && file.size <= 10*1024*1024 && allowed.includes(file.type);
     if (!full_name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 72) {
       msg.textContent = "Enter a full name, valid email and password of at least 8 characters."; return;
     }
-    button.disabled = true; msg.textContent = "Creating secure bursar login…";
+    if (!home_address || !next_of_kin_name || !next_of_kin_relationship || !next_of_kin_phone || !validFile(photo) || !photo.type.startsWith("image/") || !validFile(idFront) || !validFile(idBack)) {
+      msg.textContent = "Complete the home and next-of-kin details and upload a clear photo plus both ID sides (max 10 MB each)."; return;
+    }
+    button.disabled = true; msg.textContent = "Uploading bursar photo and ID documents securely…";
+    const uploaded = [];
     try {
-      const { data, error } = await db.functions.invoke("school-create-bursar", { body: { school_id:profile.school_id, full_name, email, password, phone } });
+      const folder = profile.school_id + "/" + crypto.randomUUID();
+      const uploadPrivate = async (file, label) => {
+        const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+        const path = folder + "/" + label + "." + ext;
+        const { error } = await db.storage.from("bursar-private-documents").upload(path,file,{upsert:false,contentType:file.type});
+        if (error) throw error;
+        uploaded.push(path);
+        return path;
+      };
+      const [photo_path,id_front_path,id_back_path] = await Promise.all([
+        uploadPrivate(photo,"passport-photo"),
+        uploadPrivate(idFront,"national-id-front"),
+        uploadPrivate(idBack,"national-id-back")
+      ]);
+      msg.textContent = "Saving bursar login and confidential staff details…";
+      const { data, error } = await db.functions.invoke("school-create-bursar", {
+        body: { school_id:profile.school_id, full_name, email, password, phone, home_address, next_of_kin_name, next_of_kin_relationship, next_of_kin_phone, photo_path, id_front_path, id_back_path }
+      });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       form.reset();
-      msg.textContent = "Bursar account created for "+email+". Share the login email and password securely with the bursar.";
+      msg.textContent = "Bursar account created. Photo, both ID sides, home address and next-of-kin details were saved securely.";
       await loadBursarAccounts();
     } catch (error) {
+      if (uploaded.length) await db.storage.from("bursar-private-documents").remove(uploaded).catch(()=>{});
       msg.textContent = error?.message || "Could not create bursar account.";
     } finally { button.disabled = false; }
   }
