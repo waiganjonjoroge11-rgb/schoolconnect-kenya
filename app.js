@@ -5,6 +5,7 @@ import { initTeacherManagement } from "./src/teacher-management.js?v=20261229-ho
 import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-homework-v2";
 import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
 import { initStudentDashboard } from "./src/student-dashboard.js?v=20261229-grade3-ebook-reader-v1";
+import { initBursarDashboard } from "./src/bursar-dashboard.js?v=20261229-bursar-dashboard-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,7 @@ let teacherManagement = null;
 let parentDashboard = null;
 let parentAccountManagement = null;
 let studentDashboard = null;
+let bursarDashboard = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -40,6 +42,10 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", a
   if (["students","fees"].includes(btn.dataset.panel)) {
     studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
     await studentFees.load();
+  }
+  if (btn.dataset.panel === "bursar") {
+    bursarDashboard ||= initBursarDashboard({ db, getProfile: getWorkspaceProfile });
+    await bursarDashboard.load();
   }
 }));
 $("parentTab")?.addEventListener("click", async () => {
@@ -205,12 +211,18 @@ async function loadWorkspace() {
   await refreshDashboard();
   $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");
   $("studentTab")?.classList.toggle("hidden", profile.role !== "student");
+  $("bursarTab")?.classList.toggle("hidden", profile.role !== "bursar");
   if (profile.role === "parent") {
     parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
     showPanel("parent");
     await parentDashboard.load();
   }
   if (profile.role === "student") { studentDashboard ||= initStudentDashboard({ db, getProfile: getWorkspaceProfile }); showPanel("student"); await studentDashboard.load(); }
+  if (profile.role === "bursar") {
+    bursarDashboard ||= initBursarDashboard({ db, getProfile: getWorkspaceProfile });
+    showPanel("bursar");
+    await bursarDashboard.load();
+  }
   if (profile.role === "teacher") {
     $("teacherTab").textContent = "Teachers Dashboard";
     teacherManagement ||= initTeacherManagement({ db, getProfile: getWorkspaceProfile });
@@ -264,8 +276,9 @@ function updateSchoolContextUI() {
   const enabled = currentProfile?.role === "super_admin" && !!activeSchoolContext;
   $("schoolContextBanner")?.classList.toggle("hidden", !enabled);
   if (enabled) $("schoolContextName").textContent = activeSchoolContext.name;
-  $("studentsTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
-  $("feesTab")?.classList.toggle("hidden", currentProfile?.role === "super_admin" && !enabled);
+  $("studentsTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || (currentProfile?.role === "super_admin" && enabled)));
+  $("feesTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || currentProfile?.role === "bursar" || (currentProfile?.role === "super_admin" && enabled)));
+  $("bursarTab")?.classList.toggle("hidden", currentProfile?.role !== "bursar");
   $("teacherTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || currentProfile?.role === "teacher" || (currentProfile?.role === "super_admin" && enabled)));
   $("parentAccountsTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || (currentProfile?.role === "super_admin" && enabled)));
 }
