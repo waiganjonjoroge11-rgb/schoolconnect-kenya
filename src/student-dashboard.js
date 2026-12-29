@@ -68,8 +68,29 @@ export function initStudentDashboard({db,getProfile}){
   $("studentHomeworkContent").innerHTML=render(work.filter(x=>(x.work_type||"homework")==="homework"));
   $("studentAssignmentsContent").innerHTML=render(work.filter(x=>x.work_type==="assignment"));
   const videoHost=$("studentVideosContent"),videos=v.data||[];
-  videoHost.innerHTML=videos.length?videos.map(x=>'<article class="student-book"><div><b>'+esc(x.title)+'</b><small>'+esc(x.subject||"General")+'</small><p>'+esc(x.description||"")+'</p></div><button class="btn btn-primary" data-video-play="${x.id}">Play lesson</button></article>').join(""):'<p class="empty">Your teachers have not published videos for this class yet.</p>';
-  videoHost.onclick=async e=>{const b=e.target.closest("[data-video-play]");if(!b)return;const item=videos.find(x=>x.id===b.dataset.videoPlay);if(!item)return;const {data,error}=await db.storage.from("teacher-videos").createSignedUrl(item.file_path,3600);if(error){alert(error.message);return;}$("studentVideoTitle").textContent=item.title;$("studentVideoPlayer").src=data.signedUrl;$("studentVideoViewer").classList.remove("hidden");$("studentVideoViewer").scrollIntoView({behavior:"smooth"});};
+  videoHost.innerHTML=videos.length?videos.map(x=>'<article class="student-book"><div><b>'+esc(x.title)+'</b><small>'+esc(x.subject||"General")+'</small><p>'+esc(x.description||"")+'</p></div><button type="button" class="btn btn-primary" data-video-play="'+esc(x.id)+'">Play lesson</button></article>').join(""):'<p class="empty">Your teachers have not published videos for this class yet.</p>';
+  videoHost.onclick=async e=>{
+    const b=e.target.closest("[data-video-play]");if(!b)return;
+    const item=videos.find(x=>String(x.id)===b.dataset.videoPlay);if(!item)return;
+    const player=$("studentVideoPlayer"),viewer=$("studentVideoViewer");
+    b.disabled=true;b.textContent="Loading video…";
+    try{
+      if(!item.file_path)throw new Error("This lesson has no video file attached. Ask your teacher to upload it again.");
+      const {data,error}=await db.storage.from("teacher-videos").createSignedUrl(item.file_path,3600);
+      if(error)throw error;
+      if(!data?.signedUrl)throw new Error("Could not create a secure video link. Please refresh and try again.");
+      $("studentVideoTitle").textContent=item.title;
+      player.pause();player.removeAttribute("src");player.load();
+      player.src=data.signedUrl;
+      viewer.classList.remove("hidden");
+      viewer.scrollIntoView({behavior:"smooth",block:"start"});
+      player.load();
+      try{await player.play();}catch(playError){
+        if(playError?.name!=="NotAllowedError")throw playError;
+      }
+    }catch(err){alert(err.message||"Could not play this lesson video.");}
+    finally{b.disabled=false;b.textContent="Play lesson";}
+  };
   resources=(r.data||[]).filter(x=>!x.class_id||x.class_id===s.class_id);
   host.innerHTML=resources.length?resources.map(x=>'<article class="student-book"><div><b>'+esc(x.title)+'</b><small>'+esc(x.subject||"General")+' · '+esc(x.file_name)+'</small><p>'+esc(x.description||"")+'</p></div><button class="btn btn-primary" data-book-read="'+x.id+'">Read PDF</button> <button class="btn btn-quiet" data-book-download="'+x.id+'">Download</button></article>').join(""):'<p class="empty">Your school has not uploaded PDF books yet.</p>';
   host.onclick=async e=>{const read=e.target.closest("[data-book-read]"),download=e.target.closest("[data-book-download]"),book=resources.find(x=>x.id===(read?.dataset.bookRead||download?.dataset.bookDownload));if(!book)return;const {data,error}=await db.storage.from("school-library").createSignedUrl(book.file_path,3600,{download:!!download});if(error){alert(error.message);return;}if(read){$("studentPdfTitle").textContent=book.title;$("studentPdfFrame").src=data.signedUrl;$("studentPdfViewer").classList.remove("hidden");$("studentPdfViewer").scrollIntoView({behavior:"smooth"});}else{const a=document.createElement("a");a.href=data.signedUrl;a.download=book.file_name;a.click();}};
