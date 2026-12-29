@@ -347,7 +347,7 @@
               <div><label for="parentPaymentAmount">Amount paid (KES) *</label><input id="parentPaymentAmount" type="number" min="1" step="0.01" required></div>
               <div><label for="parentPaymentMethod">Payment method</label><select id="parentPaymentMethod"><option value="mpesa">M-Pesa</option><option value="bank">Bank</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
               <div><label for="parentPaymentReference">M-Pesa / bank reference</label><input id="parentPaymentReference" maxlength="120" placeholder="Transaction code"></div>
-              <div class="school-address"><label for="parentPaymentReceiptUrl">Receipt URL (optional)</label><input id="parentPaymentReceiptUrl" type="url" placeholder="https://…"></div>
+              <div class="school-address"><label for="parentPaymentReceiptFile">Upload payment receipt (optional)</label><input id="parentPaymentReceiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><small class="muted">Attach a photo or PDF of the M-Pesa message, bank slip or cash receipt. Maximum 10 MB.</small></div>
             </div>
             <div class="school-form-actions"><button id="submitParentPaymentBtn" class="btn btn-primary" type="submit">Submit payment for verification</button><span id="parentPaymentMessage" class="form-message" role="status"></span></div>
           </form>
