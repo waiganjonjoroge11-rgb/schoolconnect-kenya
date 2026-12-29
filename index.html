@@ -340,17 +340,6 @@
             </div>
             <div class="school-form-actions"><button id="recordPaymentBtn" class="btn btn-primary" type="submit">Record verified payment</button><span id="feePaymentMessage" class="form-message" role="status"></span></div>
           </form>
-          <form id="parentPaymentForm" class="school-form hidden">
-            <p class="eyebrow">SUBMIT PAYMENT FOR SCHOOL CONFIRMATION</p>
-            <div class="school-form-grid">
-              <div><label for="parentPaymentInvoice">Child / invoice *</label><select id="parentPaymentInvoice" required><option value="">Choose invoice</option></select></div>
-              <div><label for="parentPaymentAmount">Amount paid (KES) *</label><input id="parentPaymentAmount" type="number" min="1" step="0.01" required></div>
-              <div><label for="parentPaymentMethod">Payment method</label><select id="parentPaymentMethod"><option value="mpesa">M-Pesa</option><option value="bank">Bank</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
-              <div><label for="parentPaymentReference">M-Pesa / bank reference</label><input id="parentPaymentReference" maxlength="120" placeholder="Transaction code"></div>
-              <div class="school-address"><label for="parentPaymentReceiptFile">Upload payment receipt (optional)</label><input id="parentPaymentReceiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><small class="muted">Attach a photo or PDF of the M-Pesa message, bank slip or cash receipt. Maximum 10 MB.</small></div>
-            </div>
-            <div class="school-form-actions"><button id="submitParentPaymentBtn" class="btn btn-primary" type="submit">Submit payment for verification</button><span id="parentPaymentMessage" class="form-message" role="status"></span></div>
-          </form>
           <div id="feesContent" class="table-wrap"><p class="empty">Fee records will appear here according to your permissions.</p></div>
         </section>
         <section id="panel-bursar" class="panel hidden">
@@ -394,6 +383,18 @@
             <p class="eyebrow">SCHOOL PAYMENT METHOD</p><h3>How to pay school fees</h3>
             <p class="empty">Loading the school’s payment instructions…</p>
           </section>
+          <form id="parentPaymentForm" class="school-form hidden">
+            <p class="eyebrow">SUBMIT PAYMENT FOR SCHOOL CONFIRMATION</p>
+            <div class="school-form-grid">
+              <div><label for="parentPaymentInvoice">Child / invoice *</label><select id="parentPaymentInvoice" required><option value="">Choose invoice</option></select></div>
+              <div><label for="parentPaymentAmount">Amount paid (KES) *</label><input id="parentPaymentAmount" type="number" min="1" step="0.01" required></div>
+              <div><label for="parentPaymentMethod">Payment method</label><select id="parentPaymentMethod"><option value="mpesa">M-Pesa</option><option value="bank">Bank</option><option value="cash">Cash</option><option value="other">Other</option></select></div>
+              <div><label for="parentPaymentReference">M-Pesa / bank reference</label><input id="parentPaymentReference" maxlength="120" placeholder="Transaction code"></div>
+              <div class="school-address"><label for="parentPaymentReceiptFile">Upload payment receipt (optional)</label><input id="parentPaymentReceiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><small class="muted">Attach a photo or PDF of the M-Pesa message, bank slip or cash receipt. Maximum 10 MB.</small></div>
+            </div>
+            <div class="school-form-actions"><button id="submitParentPaymentBtn" class="btn btn-primary" type="submit">Submit payment for verification</button><span id="parentPaymentMessage" class="form-message" role="status"></span></div>
+          </form>
+          <div id="feesContent" class="table-wrap"><p class="empty">Your invoices, payments and receipts will appear here.</p></div>
           <h3 class="teacher-section-title">Children’s invoices and fee balances</h3>
           <div id="parentInvoicesContent" class="table-wrap"><p class="empty">Your children’s invoices will appear here.</p></div>
           <h3 class="teacher-section-title">Homework for my children</h3>
