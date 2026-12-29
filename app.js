@@ -211,7 +211,7 @@ async function loadWorkspace() {
   await refreshDashboard();
   $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");
   $("studentTab")?.classList.toggle("hidden", profile.role !== "student");
-  $("bursarTab")?.classList.toggle("hidden", profile.role !== "bursar");
+  $("bursarTab")?.classList.toggle("hidden", !(profile.role === "bursar" || profile.role === "school_admin"));
   if (profile.role === "parent") {
     parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
     showPanel("parent");
@@ -278,7 +278,7 @@ function updateSchoolContextUI() {
   if (enabled) $("schoolContextName").textContent = activeSchoolContext.name;
   $("studentsTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || (currentProfile?.role === "super_admin" && enabled)));
   $("feesTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || currentProfile?.role === "bursar" || (currentProfile?.role === "super_admin" && enabled)));
-  $("bursarTab")?.classList.toggle("hidden", currentProfile?.role !== "bursar");
+  $("bursarTab")?.classList.toggle("hidden", !(currentProfile?.role === "bursar" || currentProfile?.role === "school_admin"));
   $("teacherTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || currentProfile?.role === "teacher" || (currentProfile?.role === "super_admin" && enabled)));
   $("parentAccountsTab")?.classList.toggle("hidden", !(currentProfile?.role === "school_admin" || (currentProfile?.role === "super_admin" && enabled)));
 }
