@@ -207,9 +207,13 @@ async function loadWorkspace() {
   $("userName").textContent = profile.full_name || user.email;
   $("userRole").textContent = profile.role.replaceAll("_", " ");
   $("userInitials").textContent = initials(profile.full_name || user.email);
-  $("roleEyebrow").textContent = currentSchool?.name || "PLATFORM WORKSPACE";
+  const isParent = profile.role === "parent";
+  $("roleEyebrow").textContent = isParent ? "PARENT / GUARDIAN PORTAL" : (currentSchool?.name || "PLATFORM WORKSPACE");
   $("welcomeTitle").textContent = greeting(profile.role);
-  $("welcomeSub").textContent = currentSchool ? [currentSchool.name, currentSchool.town, currentSchool.county].filter(Boolean).join(" · ") : "Manage schools and platform access.";
+  $("welcomeSub").textContent = isParent
+    ? "Your family’s school information, learning progress and fee balances in one secure place."
+    : (currentSchool ? [currentSchool.name, currentSchool.town, currentSchool.county].filter(Boolean).join(" · ") : "Manage schools and platform access.");
+  $("statGrid")?.classList.toggle("hidden", isParent);
   await refreshDashboard();
   if (notificationPollTimer) clearInterval(notificationPollTimer);
   notificationPollTimer = setInterval(() => { if (currentProfile) loadNotifications(); }, 20000);
@@ -247,6 +251,7 @@ function showPanel(name) {
 }
 async function refreshDashboard() {
   const role = currentProfile.role;
+  $("statGrid")?.classList.toggle("hidden", role === "parent");
   const cards = role === "super_admin"
     ? [["Schools","schools"],["Active schools","active"],["Pending approval","pending"],["Your role","Super Admin"]]
     : [["Students","students"],["Teachers","teachers"],["Fee invoices","invoices"],["Announcements","updates"]];
@@ -269,8 +274,10 @@ async function refreshDashboard() {
     } else { ["students","teachers","invoices","updates"].forEach(k=>setStat(k,"—")); }
   }
   await Promise.all([loadAnnouncements(), loadMessages(), loadNotifications()]);
-  studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
-  await studentFees.load();
+  if (role !== "parent") {
+    studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
+    await studentFees.load();
+  }
 }
 function getWorkspaceProfile() {
   if (!currentProfile) return null;
