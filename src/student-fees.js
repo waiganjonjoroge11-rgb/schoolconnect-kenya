@@ -53,13 +53,26 @@ export function initStudentFees({db,getProfile}) {
   e.preventDefault();const p=getProfile(),btn=$("saveSchoolPaymentSettingsBtn"),msg=$("schoolPaymentSettingsMessage");
   if(!p?.school_id||!(p.role==="school_admin"||(p.role==="super_admin"&&!!p.school_id))){msg.textContent="Only school management can change payment instructions.";return;}
   const method=$("schoolPaymentMethod").value;
+  const accountNumber=$("schoolPaymentAccountNumber").value.trim();
+  const accountReference=$("schoolPaymentAccountReference").value.trim();
   if(!method){msg.textContent="Choose the school's payment method.";return;}
-  if(method==="M-Pesa PayBill"&&!$("schoolPaymentAccountReference").value.trim()){msg.textContent="Enter the PayBill account number/reference parents must use.";return;}
+  if(method==="M-Pesa PayBill"&&(!accountNumber||!accountReference)){msg.textContent="Enter both the PayBill number and account number/reference.";return;}
   btn.disabled=true;msg.textContent="Saving payment method…";
   try{
-   const {error}=await db.from("schools").update({payment_method:method,payment_account_name:$("schoolPaymentAccountName").value.trim()||null,payment_account_number:$("schoolPaymentAccountNumber").value.trim()||null,payment_account_reference:method==="M-Pesa PayBill"?$("schoolPaymentAccountReference").value.trim():null,payment_instructions:$("schoolPaymentInstructions").value.trim()||null}).eq("id",p.school_id);
+   const payload={
+    p_school_id:p.school_id,
+    p_payment_method:method,
+    p_payment_account_name:$("schoolPaymentAccountName").value.trim()||null,
+    p_payment_account_number:accountNumber||null,
+    p_payment_account_reference:method==="M-Pesa PayBill"?accountReference||null:null,
+    p_payment_instructions:$("schoolPaymentInstructions").value.trim()||null
+   };
+   const {data,error}=await db.rpc("schoolconnect_save_school_payment_settings",payload);
    if(error)throw error;
-   msg.textContent="School payment method saved. Parents will see the updated details in their dashboard.";
+   const saved=Array.isArray(data)?data[0]:data;
+   if(!saved?.id||saved.id!==p.school_id||saved.payment_method!==method)throw new Error("The database did not confirm that these payment settings were saved. Please try again.");
+   await loadSchoolPaymentSettings();
+   msg.textContent="Payment method saved successfully. The saved details have been reloaded and will appear on parents' dashboards.";
   }catch(err){msg.textContent=err?.message||"Could not save school payment method.";}
   finally{btn.disabled=false;}
  }
