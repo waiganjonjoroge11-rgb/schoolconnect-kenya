@@ -112,3 +112,5 @@
 #studentPortal h3{color:var(--green)}
 
 #studentVideoPlayer{display:block;width:100%;max-height:75vh;background:#101815;border-radius:10px}.student-pdf-viewer video{width:100%}
+
+.student-featured-ebook{margin:20px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}.student-ebook-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}.student-ebook-heading h3{margin:4px 0}.student-featured-ebook iframe{display:block;width:100%;height:min(78vh,900px);min-height:520px;margin-top:12px;border:1px solid var(--line);border-radius:10px;background:#f4f6f5}@media(max-width:600px){.student-featured-ebook{padding:10px}.student-featured-ebook iframe{height:72vh;min-height:480px}}
