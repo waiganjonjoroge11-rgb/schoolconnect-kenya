@@ -20,7 +20,7 @@ Deno.serve(async(req:Request)=>{
   const input=await req.json().catch(()=>null);
   if(!input||typeof input!=="object")return reply(400,{error:"Invalid request body."});
   const schoolId=String(input.school_id||""),name=String(input.full_name||"").trim(),email=String(input.email||"").trim().toLowerCase(),password=String(input.password||""),phone=String(input.phone||"").trim();
-  if(!schoolId||!name||name.length>180||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||password.length<8||password.length>72||phone.length>40)return reply(400,{error:"Enter the bursar’s name, valid email and a password between 8 and 72 characters."});
+  if(!schoolId||!name||name.length>180||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>72||phone.length>40)return reply(400,{error:"Enter the bursar’s name, valid email and a password between 8 and 72 characters."});
   if(manager.role==="school_admin"&&manager.school_id!==schoolId)return reply(403,{error:"You can only create bursar accounts for your own school."});
   if(manager.role==="super_admin"&&manager.school_id&&manager.school_id!==schoolId)return reply(403,{error:"You can only manage the school assigned to your account."});
   const {data:school,error:schoolErr}=await admin.from("schools").select("id").eq("id",schoolId).maybeSingle();
