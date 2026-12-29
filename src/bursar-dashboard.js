@@ -98,9 +98,17 @@ export function initBursarDashboard({ db, getProfile }) {
     const { data, error } = await db.from("profiles").select("id,full_name,email,phone,active,created_at").eq("school_id", profile.school_id).eq("role", "bursar").order("full_name");
     if (error) { host.innerHTML = '<p class="empty">Could not load bursar accounts: '+esc(error.message)+'</p>'; return; }
     const rows = data || [];
-    host.innerHTML = rows.length ? '<table><thead><tr><th>Bursar</th><th>Email</th><th>Phone</th><th>Account</th></tr></thead><tbody>' +
-      rows.map(x => '<tr><td><b>'+esc(x.full_name || "Bursar")+'</b></td><td>'+esc(x.email || "—")+'</td><td>'+esc(x.phone || "—")+'</td><td><span class="bursar-status '+(x.active ? "verified" : "rejected")+'">'+(x.active ? "Active" : "Inactive")+'</span></td></tr>').join("") +
-      '</tbody></table>' : '<p class="empty">No bursar accounts have been created for this school yet.</p>';
+    if (!rows.length) { host.innerHTML = '<p class="empty">No bursar accounts have been created for this school yet.</p>'; return; }
+    const {data:details,error:detailsError}=await db.from("bursar_private_details").select("bursar_id,home_address,next_of_kin_name,next_of_kin_relationship,next_of_kin_phone,photo_path,id_front_path,id_back_path").eq("school_id",profile.school_id).in("bursar_id",rows.map(x=>x.id));
+    if(detailsError){host.innerHTML='<p class="empty">Bursar accounts loaded, but confidential staff details could not be opened: '+esc(detailsError.message)+'</p>';return;}
+    const detailMap=Object.fromEntries((details||[]).map(x=>[x.bursar_id,x]));
+    const signed=async path=>{if(!path)return "";const {data,error}=await db.storage.from("bursar-private-documents").createSignedUrl(path,60);return error?"":data?.signedUrl||"";};
+    const htmlRows=await Promise.all(rows.map(async x=>{
+      const d=detailMap[x.id]||{};
+      const [photo,front,back]=await Promise.all([signed(d.photo_path),signed(d.id_front_path),signed(d.id_back_path)]);
+      return '<tr><td><b>'+esc(x.full_name||"Bursar")+'</b>'+(photo?'<br><a href="'+esc(photo)+'" target="_blank" rel="noopener noreferrer">View photo</a>':'')+'</td><td>'+esc(x.email||"—")+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(d.home_address||"—")+'</td><td>'+esc(d.next_of_kin_name||"—")+'<br><small>'+esc(d.next_of_kin_relationship||"")+' · '+esc(d.next_of_kin_phone||"")+'</small></td><td>'+(front?'<a href="'+esc(front)+'" target="_blank" rel="noopener noreferrer">ID front</a>':"—")+' · '+(back?'<a href="'+esc(back)+'" target="_blank" rel="noopener noreferrer">ID back</a>':"—")+'</td><td><span class="bursar-status '+(x.active?"verified":"rejected")+'">'+(x.active?"Active":"Inactive")+'</span></td></tr>';
+    }));
+    host.innerHTML='<table><thead><tr><th>Bursar / photo</th><th>Email</th><th>Phone</th><th>Home address</th><th>Next of kin</th><th>National ID</th><th>Account</th></tr></thead><tbody>'+htmlRows.join("")+'</tbody></table>';
   }
 
   async function createBursarAccount(event) {
