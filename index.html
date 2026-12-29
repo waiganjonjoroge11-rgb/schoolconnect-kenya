@@ -8,7 +8,7 @@
   <title>SchoolConnect Kenya</title>
   <!-- Supabase-only authentication cache refresh: 2026-12-28-auth-v7 -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261229-bursar-dashboard-v1">
+  <link rel="stylesheet" href="./styles.css?v=20261229-bursar-accounts-v1">
   <script>
     // One-time cleanup of any stale SchoolConnect PWA/browser caches from earlier auth builds.
     (async function clearOldSchoolConnectCaches(){
@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261229-bursar-dashboard-v1"></script>
+  <script type="module" src="./app.js?v=20261229-bursar-accounts-v1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -340,6 +340,21 @@
         </section>
         <section id="panel-bursar" class="panel hidden">
           <div class="panel-heading"><div><p class="eyebrow">SCHOOL FINANCE OFFICE</p><h2>Fees & bursar dashboard</h2><p class="muted">Create student invoices, verify payments and track unpaid balances. Bursars and school management share these finance duties.</p></div><div class="bursar-actions"><button id="bursarCreateInvoiceBtn" class="btn btn-primary" type="button">Create invoice</button><button id="bursarRecordPaymentBtn" class="btn btn-quiet" type="button">Record payment</button><button id="bursarRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div></div>
+          <section id="bursarAccountTools" class="school-form hidden">
+            <p class="eyebrow">STAFF ACCESS</p><h3>Create bursar account</h3>
+            <p class="muted form-help">School management creates the bursar’s login. Give the bursar the email and temporary password entered below. The bursar can sign in immediately.</p>
+            <form id="bursarAccountForm">
+              <div class="school-form-grid">
+                <div><label for="bursarAccountName">Bursar full name *</label><input id="bursarAccountName" required maxlength="180" autocomplete="name" placeholder="Full name"></div>
+                <div><label for="bursarAccountEmail">Bursar login email *</label><input id="bursarAccountEmail" type="email" required maxlength="180" autocomplete="off" placeholder="bursar@school.ac.ke"></div>
+                <div><label for="bursarAccountPassword">Initial password *</label><input id="bursarAccountPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="At least 8 characters"></div>
+                <div><label for="bursarAccountPhone">Phone (optional)</label><input id="bursarAccountPhone" type="tel" maxlength="40" placeholder="+254…"></div>
+              </div>
+              <div class="school-form-actions"><button id="createBursarAccountBtn" class="btn btn-primary" type="submit">Create bursar account</button><span id="bursarAccountMessage" class="form-message" role="status"></span></div>
+            </form>
+            <div class="panel-heading school-list-heading"><div><p class="eyebrow">SCHOOL FINANCE STAFF</p><h3>Registered bursars</h3></div><button id="bursarAccountsRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
+            <div id="bursarAccountsContent" class="table-wrap"><p class="empty">Bursar accounts will appear here.</p></div>
+          </section>
           <div id="bursarSummaryCards" class="stat-grid"><div class="stat-card"><small>Total invoiced</small><strong>—</strong></div><div class="stat-card"><small>Payments received</small><strong>—</strong></div><div class="stat-card"><small>Outstanding balance</small><strong>—</strong></div><div class="stat-card"><small>Awaiting verification</small><strong>—</strong></div></div>
           <section class="bursar-section"><div class="panel-heading"><div><p class="eyebrow">PARENT PAYMENT SUBMISSIONS</p><h3>Payments awaiting verification</h3></div></div><div id="bursarPendingPayments" class="table-wrap"><p class="empty">Loading submitted payments…</p></div></section>
           <section class="bursar-section"><div class="panel-heading"><div><p class="eyebrow">FEE COLLECTION</p><h3>Recent payment records</h3></div></div><div id="bursarRecentPayments" class="table-wrap"><p class="empty">Payment records will appear here.</p></div></section>
