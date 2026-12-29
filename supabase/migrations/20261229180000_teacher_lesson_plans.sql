@@ -17,6 +17,8 @@ create table if not exists public.teacher_lesson_plans (
 create index if not exists teacher_lesson_plans_teacher_date_idx
  on public.teacher_lesson_plans(teacher_id, lesson_date, start_time);
 alter table public.teacher_lesson_plans enable row level security;
+revoke all on table public.teacher_lesson_plans from anon;
+grant select, insert, update, delete on table public.teacher_lesson_plans to authenticated;
 drop policy if exists teacher_lesson_plans_read on public.teacher_lesson_plans;
 drop policy if exists teacher_lesson_plans_write on public.teacher_lesson_plans;
 create policy teacher_lesson_plans_read on public.teacher_lesson_plans
