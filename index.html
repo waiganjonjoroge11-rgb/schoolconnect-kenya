@@ -229,10 +229,10 @@
             <section class="teacher-lesson-planner">
               <p class="eyebrow">UPCOMING CLASS</p><h3>Plan your next lesson</h3>
               <p class="muted form-help">Choose an assigned subject and class, then set the day and time you will teach it.</p>
-              <p id="teacherLessonPlannerHint" class="muted form-help" role="status"></p>
+              <p id="teacherLessonPlannerHint" class="muted form-help" role="status">Enter the subject name and choose a class if applicable.</p>
               <form id="teacherLessonPlanForm" class="school-form">
                 <div class="school-form-grid">
-                  <div><label for="teacherLessonSubject">Next subject *</label><select id="teacherLessonSubject" required><option value="">Choose subject</option></select></div>
+                  <div><label for="teacherLessonSubject">Next subject *</label><input id="teacherLessonSubject" required maxlength="120" placeholder="e.g. Mathematics, English or Science"></div>
                   <div><label for="teacherLessonClass">Class / grade *</label><select id="teacherLessonClass" required><option value="">Choose class</option></select></div>
                   <div><label for="teacherLessonDate">Teaching day and date *</label><input id="teacherLessonDate" type="date" required></div>
                   <div><label for="teacherLessonStart">Starting time *</label><input id="teacherLessonStart" type="time" required></div>
