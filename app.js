@@ -19,6 +19,7 @@ let parentDashboard = null;
 let parentAccountManagement = null;
 let studentDashboard = null;
 let bursarDashboard = null;
+let notificationPollTimer = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -162,6 +163,7 @@ async function signOut() {
   const { error } = await authClient.auth.signOut();
   if (error) throw error;
   currentProfile = null; currentSchool = null;
+  if (notificationPollTimer) { clearInterval(notificationPollTimer); notificationPollTimer = null; }
   $("dashboardView").classList.add("hidden"); $("loginView").classList.remove("hidden");
   $("signOutBtn").classList.add("hidden"); $("loginForm").reset(); $("loginMessage").textContent = "";
 }
@@ -209,6 +211,8 @@ async function loadWorkspace() {
   $("welcomeTitle").textContent = greeting(profile.role);
   $("welcomeSub").textContent = currentSchool ? [currentSchool.name, currentSchool.town, currentSchool.county].filter(Boolean).join(" · ") : "Manage schools and platform access.";
   await refreshDashboard();
+  if (notificationPollTimer) clearInterval(notificationPollTimer);
+  notificationPollTimer = setInterval(() => { if (currentProfile) loadNotifications(); }, 20000);
   $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");
   $("studentTab")?.classList.toggle("hidden", profile.role !== "student");
   $("bursarTab")?.classList.toggle("hidden", !(profile.role === "bursar" || profile.role === "school_admin"));
@@ -454,7 +458,7 @@ async function loadNotifications() {
   const panel = $("notificationsPanel");
   if (!host || !currentProfile) return;
   const role = currentProfile.role;
-  const isRecipient = role === "teacher" || role === "parent";
+  const isRecipient = ["teacher","parent","school_admin","bursar"].includes(role);
   panel?.classList.toggle("hidden",!isRecipient);
   if (!isRecipient) return;
   host.innerHTML = '<p class="empty">Loading your notifications…</p>';
