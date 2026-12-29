@@ -15,6 +15,7 @@ export function initStudentFees({db,getProfile}) {
  $("feePaymentForm")?.addEventListener("submit",recordPayment);
  $("parentPaymentForm")?.addEventListener("submit",submitParentPayment);
  $("schoolPaymentSettingsForm")?.addEventListener("submit",saveSchoolPaymentSettings);
+ $("schoolPaymentMethod")?.addEventListener("change",togglePaymentReferenceField);
 
  async function load(){
   const p=getProfile();if(!p)return;
@@ -32,21 +33,31 @@ export function initStudentFees({db,getProfile}) {
  }
  async function loadSchoolPaymentSettings(){
   const p=getProfile();if(!p?.school_id)return;
-  const {data,error}=await db.from("schools").select("payment_method,payment_account_name,payment_account_number,payment_instructions").eq("id",p.school_id).maybeSingle();
+  const {data,error}=await db.from("schools").select("payment_method,payment_account_name,payment_account_number,payment_account_reference,payment_instructions").eq("id",p.school_id).maybeSingle();
   if(error){$("schoolPaymentSettingsMessage").textContent="Could not load payment settings: "+error.message;return;}
   $("schoolPaymentMethod").value=data?.payment_method||"";
   $("schoolPaymentAccountName").value=data?.payment_account_name||"";
   $("schoolPaymentAccountNumber").value=data?.payment_account_number||"";
+  $("schoolPaymentAccountReference").value=data?.payment_account_reference||"";
+  togglePaymentReferenceField();
   $("schoolPaymentInstructions").value=data?.payment_instructions||"";
+ }
+ function togglePaymentReferenceField(){
+  const isPaybill=$("schoolPaymentMethod")?.value==="M-Pesa PayBill";
+  $("schoolPaymentReferenceField")?.classList.toggle("hidden",!isPaybill);
+  $("schoolPaymentAccountReference").required=isPaybill;
+  $("schoolPaymentNumberLabel").textContent=isPaybill?"M-Pesa PayBill number":"Till / bank number";
+  $("schoolPaymentAccountNumber").placeholder=isPaybill?"Enter the school PayBill number":"Enter payment number";
  }
  async function saveSchoolPaymentSettings(e){
   e.preventDefault();const p=getProfile(),btn=$("saveSchoolPaymentSettingsBtn"),msg=$("schoolPaymentSettingsMessage");
   if(!p?.school_id||!(p.role==="school_admin"||(p.role==="super_admin"&&!!p.school_id))){msg.textContent="Only school management can change payment instructions.";return;}
   const method=$("schoolPaymentMethod").value;
   if(!method){msg.textContent="Choose the school's payment method.";return;}
+  if(method==="M-Pesa PayBill"&&!$("schoolPaymentAccountReference").value.trim()){msg.textContent="Enter the PayBill account number/reference parents must use.";return;}
   btn.disabled=true;msg.textContent="Saving payment method…";
   try{
-   const {error}=await db.from("schools").update({payment_method:method,payment_account_name:$("schoolPaymentAccountName").value.trim()||null,payment_account_number:$("schoolPaymentAccountNumber").value.trim()||null,payment_instructions:$("schoolPaymentInstructions").value.trim()||null}).eq("id",p.school_id);
+   const {error}=await db.from("schools").update({payment_method:method,payment_account_name:$("schoolPaymentAccountName").value.trim()||null,payment_account_number:$("schoolPaymentAccountNumber").value.trim()||null,payment_account_reference:method==="M-Pesa PayBill"?$("schoolPaymentAccountReference").value.trim():null,payment_instructions:$("schoolPaymentInstructions").value.trim()||null}).eq("id",p.school_id);
    if(error)throw error;
    msg.textContent="School payment method saved. Parents will see the updated details in their dashboard.";
   }catch(err){msg.textContent=err?.message||"Could not save school payment method.";}
