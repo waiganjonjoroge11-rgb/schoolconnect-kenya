@@ -8,7 +8,7 @@
   <title>SchoolConnect Kenya</title>
   <!-- Supabase-only authentication cache refresh: 2026-12-28-auth-v7 -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261229-payment-notifications-v1">
+  <link rel="stylesheet" href="./styles.css?v=20261229-bursar-kyc-v1">
   <script>
     // One-time cleanup of any stale SchoolConnect PWA/browser caches from earlier auth builds.
     (async function clearOldSchoolConnectCaches(){
@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261229-payment-notifications-v1"></script>
+  <script type="module" src="./app.js?v=20261229-bursar-kyc-v1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -363,6 +363,13 @@
                 <div><label for="bursarAccountEmail">Bursar login email *</label><input id="bursarAccountEmail" type="email" required maxlength="180" autocomplete="off" placeholder="bursar@school.ac.ke"></div>
                 <div><label for="bursarAccountPassword">Initial password *</label><input id="bursarAccountPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="At least 8 characters"></div>
                 <div><label for="bursarAccountPhone">Phone (optional)</label><input id="bursarAccountPhone" type="tel" maxlength="40" placeholder="+254…"></div>
+                <div class="school-address"><label for="bursarHomeAddress">Home address / where the bursar lives *</label><textarea id="bursarHomeAddress" required maxlength="500" rows="2" placeholder="Estate, area, town and county"></textarea></div>
+                <div><label for="bursarNextOfKinName">Next of kin full name *</label><input id="bursarNextOfKinName" required maxlength="180" placeholder="Next of kin full name"></div>
+                <div><label for="bursarNextOfKinRelationship">Relationship to next of kin *</label><input id="bursarNextOfKinRelationship" required maxlength="80" placeholder="e.g. Spouse, parent, sibling"></div>
+                <div><label for="bursarNextOfKinPhone">Next of kin phone number *</label><input id="bursarNextOfKinPhone" required type="tel" maxlength="40" placeholder="+254…"></div>
+                <div><label for="bursarAccountPhoto">Bursar passport photo * (JPG, PNG or WEBP, max 10 MB)</label><input id="bursarAccountPhoto" type="file" required accept="image/jpeg,image/png,image/webp"></div>
+                <div><label for="bursarIdFront">National ID front side * (image or PDF, max 10 MB)</label><input id="bursarIdFront" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+                <div><label for="bursarIdBack">National ID back side * (image or PDF, max 10 MB)</label><input id="bursarIdBack" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf"></div>
               </div>
               <div class="school-form-actions"><button id="createBursarAccountBtn" class="btn btn-primary" type="submit">Create bursar account</button><span id="bursarAccountMessage" class="form-message" role="status"></span></div>
             </form>
