@@ -469,6 +469,9 @@ async function handleNotificationAction(event) {
   await loadNotifications();
 }
 async function loadAnnouncements() {
+  const p = getWorkspaceProfile();
+  const composer = $("schoolNotificationForm");
+  composer?.classList.toggle("hidden", !(p?.role === "school_admin" || (p?.role === "super_admin" && !!p.school_id)));
   let q = db.from("announcements").select("id,title,body,priority,published_at").order("published_at",{ascending:false}).limit(8);
   if (currentProfile.school_id) q=q.eq("school_id",currentProfile.school_id);
   const {data,error}=await q;
