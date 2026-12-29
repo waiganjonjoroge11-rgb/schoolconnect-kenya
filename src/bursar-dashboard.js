@@ -9,6 +9,8 @@ export function initBursarDashboard({ db, getProfile }) {
   $("bursarCreateInvoiceBtn")?.addEventListener("click", () => openFeeWorkspace("invoice"));
   $("bursarRecordPaymentBtn")?.addEventListener("click", () => openFeeWorkspace("payment"));
   $("bursarPendingPayments")?.addEventListener("click", handlePaymentAction);
+  $("bursarAccountForm")?.addEventListener("submit", createBursarAccount);
+  $("bursarAccountsRefreshBtn")?.addEventListener("click", loadBursarAccounts);
 
   function openFeeWorkspace(section) {
     const profile = getProfile();
@@ -25,6 +27,9 @@ export function initBursarDashboard({ db, getProfile }) {
     if (busy) return;
     busy = true;
     $("bursarMessage").textContent = "";
+    const canManageAccounts = profile.role === "school_admin" || (profile.role === "super_admin" && !!profile.school_id);
+    $("bursarAccountTools")?.classList.toggle("hidden", !canManageAccounts);
+    if (canManageAccounts) await loadBursarAccounts();
     $("bursarPendingPayments").innerHTML = '<p class="empty">Loading submitted payments…</p>';
     $("bursarRecentPayments").innerHTML = '<p class="empty">Loading payment records…</p>';
     $("bursarOutstanding").innerHTML = '<p class="empty">Calculating balances…</p>';
@@ -84,6 +89,44 @@ export function initBursarDashboard({ db, getProfile }) {
     } finally {
       busy = false;
     }
+  }
+
+  async function loadBursarAccounts() {
+    const profile = getProfile(), host = $("bursarAccountsContent");
+    if (!host || !profile?.school_id || !(profile.role === "school_admin" || (profile.role === "super_admin" && !!profile.school_id))) return;
+    host.innerHTML = '<p class="empty">Loading registered bursars…</p>';
+    const { data, error } = await db.from("profiles").select("id,full_name,email,phone,active,created_at").eq("school_id", profile.school_id).eq("role", "bursar").order("full_name");
+    if (error) { host.innerHTML = '<p class="empty">Could not load bursar accounts: '+esc(error.message)+'</p>'; return; }
+    const rows = data || [];
+    host.innerHTML = rows.length ? '<table><thead><tr><th>Bursar</th><th>Email</th><th>Phone</th><th>Account</th></tr></thead><tbody>' +
+      rows.map(x => '<tr><td><b>'+esc(x.full_name || "Bursar")+'</b></td><td>'+esc(x.email || "—")+'</td><td>'+esc(x.phone || "—")+'</td><td><span class="bursar-status '+(x.active ? "verified" : "rejected")+'">'+(x.active ? "Active" : "Inactive")+'</span></td></tr>').join("") +
+      '</tbody></table>' : '<p class="empty">No bursar accounts have been created for this school yet.</p>';
+  }
+
+  async function createBursarAccount(event) {
+    event.preventDefault();
+    const profile = getProfile(), form = $("bursarAccountForm"), button = $("createBursarAccountBtn"), msg = $("bursarAccountMessage");
+    if (!profile?.school_id || !(profile.role === "school_admin" || (profile.role === "super_admin" && !!profile.school_id))) {
+      msg.textContent = "Only school management can create bursar accounts."; return;
+    }
+    const full_name = $("bursarAccountName").value.trim();
+    const email = $("bursarAccountEmail").value.trim().toLowerCase();
+    const password = $("bursarAccountPassword").value;
+    const phone = $("bursarAccountPhone").value.trim();
+    if (!full_name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 72) {
+      msg.textContent = "Enter a full name, valid email and password of at least 8 characters."; return;
+    }
+    button.disabled = true; msg.textContent = "Creating secure bursar login…";
+    try {
+      const { data, error } = await db.functions.invoke("school-create-bursar", { body: { school_id:profile.school_id, full_name, email, password, phone } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      form.reset();
+      msg.textContent = "Bursar account created for "+email+". Share the login email and password securely with the bursar.";
+      await loadBursarAccounts();
+    } catch (error) {
+      msg.textContent = error?.message || "Could not create bursar account.";
+    } finally { button.disabled = false; }
   }
 
   async function handlePaymentAction(event) {
