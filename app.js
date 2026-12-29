@@ -4,7 +4,7 @@ import { initStudentFees } from "./src/student-fees.js?v=20261228-editable-text-
 import { initTeacherManagement } from "./src/teacher-management.js?v=20261229-homework-v1";
 import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-homework-v2";
 import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
-import { initStudentDashboard } from "./src/student-dashboard.js?v=20261229-student-dashboard-v1";
+import { initStudentDashboard } from "./src/student-dashboard.js?v=20261229-grade3-ebook-reader-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
