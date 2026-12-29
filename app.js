@@ -478,16 +478,17 @@ async function loadNotifications() {
   const { data, error } = await db.from("notifications")
     .select("id,title,body,notification_type,read_at,created_at")
     .eq("recipient_id",currentProfile.id)
+    .is("read_at",null)
     .order("created_at",{ascending:false}).limit(30);
   if (error) { host.innerHTML = empty("Could not load notifications: " + error.message); return; }
-  const unread = (data || []).filter(x => !x.read_at).length;
+  const unread = data || [];
   const count = $("notificationUnreadCount");
-  if (count) count.textContent = unread ? unread + " unread" : "All caught up";
-  host.innerHTML = (data || []).map(x => `<article class="feed-item notification-item ${x.read_at ? "is-read" : "is-unread"}">
-    <div class="notification-heading"><b>${esc(x.title)}</b>${x.read_at ? "" : '<span class="notification-new">NEW</span>'}</div>
+  if (count) count.textContent = unread.length ? unread.length + " unread" : "All caught up";
+  host.innerHTML = unread.map(x => `<article class="feed-item notification-item is-unread">
+    <div class="notification-heading"><b>${esc(x.title)}</b><span class="notification-new">NEW</span></div>
     <p>${esc(x.body)}</p><small>${new Date(x.created_at).toLocaleString("en-KE")}</small>
-    ${x.read_at ? "" : '<button class="btn btn-quiet notification-read-btn" type="button" data-notification-read="${esc(x.id)}">Mark as read</button>'}
-  </article>`).join("") || empty("You have no notifications yet.");
+    <button class="btn btn-quiet notification-read-btn" type="button" data-notification-read="${esc(x.id)}">Mark as read</button>
+  </article>`).join("") || empty("You have no unread notifications.");
 }
 async function handleNotificationAction(event) {
   const button = event.target.closest("[data-notification-read]");
