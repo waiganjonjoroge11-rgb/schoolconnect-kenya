@@ -69,13 +69,14 @@ export function initParentDashboard({ db, getProfile }) {
       const paymentHost=$("parentSchoolPaymentInfo");
       if(paymentHost){
         const schoolIds=[...new Set(learners.map(student=>student.school_id).filter(Boolean))];
-        const {data:schoolRows,error:schoolError}=schoolIds.length?await db.from("schools").select("id,name,payment_method,payment_account_name,payment_account_number,payment_instructions").in("id",schoolIds):{data:[],error:null};
+        const {data:schoolRows,error:schoolError}=schoolIds.length?await db.from("schools").select("id,name,payment_method,payment_account_name,payment_account_number,payment_account_reference,payment_instructions").in("id",schoolIds):{data:[],error:null};
         if(schoolError) paymentHost.innerHTML='<p class="empty">School payment information is currently unavailable.</p>';
         else paymentHost.innerHTML=(schoolRows||[]).length?(schoolRows||[]).map(school=>
           '<article class="feed-item"><h4>'+esc(school.name||"School")+'</h4>'+
           (school.payment_method?'<p><b>Method:</b> '+esc(school.payment_method)+'</p>':'<p class="empty">The school has not set a payment method yet.</p>')+
           (school.payment_account_name?'<p><b>Account name:</b> '+esc(school.payment_account_name)+'</p>':'')+
-          (school.payment_account_number?'<p><b>PayBill / Till / Account number:</b> '+esc(school.payment_account_number)+'</p>':'')+
+          (school.payment_account_number?'<p><b>'+(school.payment_method==="M-Pesa PayBill"?"PayBill number":school.payment_method==="M-Pesa Till Number"?"Till number":"Payment number")+'</b> '+esc(school.payment_account_number)+'</p>':'')+
+          (school.payment_method==="M-Pesa PayBill"&&school.payment_account_reference?'<p><b>PayBill account number / reference:</b> '+esc(school.payment_account_reference)+'</p>':'')+
           (school.payment_instructions?'<p><b>Instructions:</b><br>'+esc(school.payment_instructions).replace(/\\n/g,"<br>")+'</p>':'')+
           '</article>'
         ).join(""):'<p class="empty">No school payment details are available yet.</p>';
