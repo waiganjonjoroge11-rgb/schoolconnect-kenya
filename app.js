@@ -3,7 +3,8 @@ import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supaba
 import { initStudentFees } from "./src/student-fees.js?v=20261228-editable-text-invoices-20261228-v1";
 import { initTeacherManagement } from "./src/teacher-management.js?v=20261229-homework-v1";
 import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-homework-v2";
-import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";\nimport { initStudentDashboard } from "./src/student-dashboard.js?v=20261229-student-dashboard-v1";
+import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
+import { initStudentDashboard } from "./src/student-dashboard.js?v=20261229-student-dashboard-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -14,7 +15,8 @@ let activeSchoolContext = null;
 let studentFees = null;
 let teacherManagement = null;
 let parentDashboard = null;
-let parentAccountManagement = null;\nlet studentDashboard = null;
+let parentAccountManagement = null;
+let studentDashboard = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -31,7 +33,8 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", a
     parentAccountManagement ||= initParentAccountManagement({ db, getProfile: getWorkspaceProfile });
     await parentAccountManagement.load();
   }
-  if (btn.dataset.panel === "students") { studentDashboard ||= initStudentDashboard({ db, getProfile: getWorkspaceProfile }); await studentDashboard.load(); }\n  if (["students","fees"].includes(btn.dataset.panel)) {
+  if (btn.dataset.panel === "students") { studentDashboard ||= initStudentDashboard({ db, getProfile: getWorkspaceProfile }); await studentDashboard.load(); }
+  if (["students","fees"].includes(btn.dataset.panel)) {
     studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
     await studentFees.load();
   }
@@ -197,13 +200,15 @@ async function loadWorkspace() {
   $("welcomeTitle").textContent = greeting(profile.role);
   $("welcomeSub").textContent = currentSchool ? [currentSchool.name, currentSchool.town, currentSchool.county].filter(Boolean).join(" · ") : "Manage schools and platform access.";
   await refreshDashboard();
-  $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");\n  $("studentTab")?.classList.toggle("hidden", profile.role !== "student");
+  $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");
+  $("studentTab")?.classList.toggle("hidden", profile.role !== "student");
   if (profile.role === "parent") {
     parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
     showPanel("parent");
     await parentDashboard.load();
   }
-  if (profile.role === "student") { studentDashboard ||= initStudentDashboard({ db, getProfile: getWorkspaceProfile }); showPanel("student"); await studentDashboard.load(); }\n  if (profile.role === "teacher") {
+  if (profile.role === "student") { studentDashboard ||= initStudentDashboard({ db, getProfile: getWorkspaceProfile }); showPanel("student"); await studentDashboard.load(); }
+  if (profile.role === "teacher") {
     $("teacherTab").textContent = "Teachers Dashboard";
     teacherManagement ||= initTeacherManagement({ db, getProfile: getWorkspaceProfile });
     showPanel("teachers");
