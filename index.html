@@ -8,7 +8,7 @@
   <title>SchoolConnect Kenya</title>
   <!-- Supabase-only authentication cache refresh: 2026-12-28-auth-v7 -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261229-bursar-accounts-v1">
+  <link rel="stylesheet" href="./styles.css?v=20261229-school-payment-method-v1">
   <script>
     // One-time cleanup of any stale SchoolConnect PWA/browser caches from earlier auth builds.
     (async function clearOldSchoolConnectCaches(){
@@ -44,7 +44,7 @@
       if(login) login.classList.remove("hidden");
     }
   </script>
-  <script type="module" src="./app.js?v=20261229-bursar-accounts-v1"></script>
+  <script type="module" src="./app.js?v=20261229-school-payment-method-v1"></script>
   <script type="module" src="./src/firebase-status.js"></script>
 </head>
 <body>
@@ -300,6 +300,19 @@
         </section>
         <section id="panel-fees" class="panel hidden">
           <div class="panel-heading"><div><p class="eyebrow">ACCOUNTS</p><h2>School fees, payments & balances</h2></div></div>
+          <section id="schoolPaymentSettings" class="school-form hidden">
+            <p class="eyebrow">PARENT PAYMENT INFORMATION</p><h3>Set school method of payment</h3>
+            <p class="muted form-help">These details will be displayed to parents in their dashboard. Never enter private PINs or passwords.</p>
+            <form id="schoolPaymentSettingsForm">
+              <div class="school-form-grid">
+                <div><label for="schoolPaymentMethod">Payment method *</label><select id="schoolPaymentMethod" required><option value="">Choose method</option><option value="M-Pesa PayBill">M-Pesa PayBill</option><option value="M-Pesa Till Number">M-Pesa Till Number</option><option value="M-Pesa Send Money">M-Pesa Send Money</option><option value="Bank transfer">Bank transfer</option><option value="Cash at school">Cash at school</option><option value="Other">Other</option></select></div>
+                <div><label for="schoolPaymentAccountName">Account / business name</label><input id="schoolPaymentAccountName" maxlength="160" placeholder="School name or account name"></div>
+                <div><label for="schoolPaymentAccountNumber">PayBill, Till or bank account number</label><input id="schoolPaymentAccountNumber" maxlength="120" placeholder="Enter payment number"></div>
+                <div class="school-address"><label for="schoolPaymentInstructions">Payment instructions for parents</label><textarea id="schoolPaymentInstructions" rows="3" maxlength="1200" placeholder="For PayBill, enter the student admission number as account reference…"></textarea></div>
+              </div>
+              <div class="school-form-actions"><button id="saveSchoolPaymentSettingsBtn" class="btn btn-primary" type="submit">Save payment method</button><span id="schoolPaymentSettingsMessage" class="form-message" role="status"></span></div>
+            </form>
+          </section>
           <form id="feeInvoiceForm" class="school-form hidden">
             <p class="eyebrow">ISSUE A FEE INVOICE</p>
             <div class="school-form-grid">
@@ -368,6 +381,10 @@
           <div id="parentSummaryCards" class="stat-grid"><div class="stat-card"><small>Linked children</small><strong>—</strong></div><div class="stat-card"><small>Assessments</small><strong>—</strong></div><div class="stat-card"><small>Total fee balance</small><strong>—</strong></div></div>
           <h3 class="teacher-section-title">My children</h3>
           <div id="parentChildrenContent" class="teacher-learners"><p class="empty">Loading your linked children…</p></div>
+          <section id="parentSchoolPaymentInfo" class="school-form">
+            <p class="eyebrow">SCHOOL PAYMENT METHOD</p><h3>How to pay school fees</h3>
+            <p class="empty">Loading the school’s payment instructions…</p>
+          </section>
           <h3 class="teacher-section-title">Children’s invoices and fee balances</h3>
           <div id="parentInvoicesContent" class="table-wrap"><p class="empty">Your children’s invoices will appear here.</p></div>
           <h3 class="teacher-section-title">Homework for my children</h3>
