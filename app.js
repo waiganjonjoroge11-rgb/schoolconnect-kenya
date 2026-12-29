@@ -31,6 +31,9 @@ $("backFromRecoveryBtn").addEventListener("click", () => showAuthView("loginView
 $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
 $("schoolNotificationForm")?.addEventListener("submit", sendSchoolNotification);
+$("schoolNotificationAudience")?.addEventListener("change", () => {
+  $("schoolNotificationParentWrap")?.classList.toggle("hidden", $("schoolNotificationAudience").value !== "individual_parent");
+});
 $("notificationsContent")?.addEventListener("click", handleNotificationAction);
 $("notificationsRefreshBtn")?.addEventListener("click", loadNotifications);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
@@ -441,12 +444,15 @@ async function sendSchoolNotification(event) {
   const body = $("schoolNotificationBody").value.trim();
   const audience = $("schoolNotificationAudience").value;
   if (!title || !body) { message.textContent = "Enter a title and message."; return; }
-  const roles = audience === "both" ? ["teacher","parent"] : [audience];
+  const selectedParentId = $("schoolNotificationParent")?.value || "";
+  if (audience === "individual_parent" && !selectedParentId) { message.textContent = "Choose the parent who should receive this notification."; return; }
+  const roles = audience === "both" ? ["teacher","parent"] : audience === "individual_parent" ? ["parent"] : [audience];
   if (button) button.disabled = true;
   message.textContent = "Sending notifications…";
   try {
     const { data: recipients, error: recipientError } = await db.from("profiles")
-      .select("id").eq("school_id",p.school_id).eq("active",true).in("role",roles).neq("id",p.id).limit(1000);
+      .select("id").eq("school_id",p.school_id).eq("active",true).in("role",roles).neq("id",p.id)
+      .eq(audience === "individual_parent" ? "id" : "school_id", audience === "individual_parent" ? selectedParentId : p.school_id).limit(1000);
     if (recipientError) throw recipientError;
     if (!recipients?.length) {
       message.textContent = "No active " + (audience === "both" ? "teachers or parents" : audience + "s") + " were found in this school.";
@@ -459,7 +465,7 @@ async function sendSchoolNotification(event) {
     const { error } = await db.from("notifications").insert(rows);
     if (error) throw error;
     form.reset();
-    message.textContent = "Successfully sent to " + rows.length + " " + (audience === "both" ? "teachers and parents" : audience + (audience === "teacher" ? "s" : "s")) + ".";
+    message.textContent = audience === "individual_parent" ? "Notification sent successfully to the selected parent." : "Successfully sent to " + rows.length + " " + (audience === "both" ? "teachers and parents" : audience + "s") + ".";
     await loadNotifications();
   } catch (error) {
     console.error("School notification send failed:",error);
@@ -503,6 +509,16 @@ async function loadAnnouncements() {
   const p = getWorkspaceProfile();
   const composer = $("schoolNotificationForm");
   composer?.classList.toggle("hidden", !(p?.role === "school_admin" || (p?.role === "super_admin" && !!p.school_id)));
+  const parentSelect = $("schoolNotificationParent");
+  if (parentSelect && p?.school_id && (p.role === "school_admin" || p.role === "super_admin")) {
+    parentSelect.innerHTML = '<option value="">Loading registered parents…</option>';
+    const { data: parents, error: parentError } = await db.from("profiles")
+      .select("id,full_name,email").eq("school_id", p.school_id).eq("role", "parent").eq("active", true)
+      .order("full_name").limit(1000);
+    parentSelect.innerHTML = '<option value="">Choose a registered parent</option>' +
+      (parents || []).map(parent => '<option value="' + esc(parent.id) + '">' + esc(parent.full_name || parent.email || "Parent") + (parent.email ? ' · ' + esc(parent.email) : '') + '</option>').join("");
+    if (parentError) parentSelect.innerHTML = '<option value="">Could not load parents</option>';
+  }
   let q = db.from("announcements").select("id,title,body,priority,published_at").order("published_at",{ascending:false}).limit(8);
   if (currentProfile.school_id) q=q.eq("school_id",currentProfile.school_id);
   const {data,error}=await q;
