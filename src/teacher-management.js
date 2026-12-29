@@ -8,6 +8,8 @@ export function initTeacherManagement({ db, getProfile }) {
   $("teacherAssignForm")?.addEventListener("submit", assignStudent);
   $("assignmentStudent")?.addEventListener("change", renderAssignedTeacherChecklist);
   $("teacherRefreshBtn")?.addEventListener("click", load);
+  $("teacherVideoForm")?.addEventListener("submit", uploadTeacherVideo);
+  $("teacherVideoContent")?.addEventListener("click", deleteTeacherVideo);
   $("teacherAssignmentsContent")?.addEventListener("click", handleAssignmentAction);
   $("teacherDirectoryContent")?.addEventListener("click", handleTeacherApprovalAction);
 
@@ -347,6 +349,8 @@ export function initTeacherManagement({ db, getProfile }) {
       $("teacherAttendanceStudent").innerHTML=opts;$("teacherAssessmentStudent").innerHTML=opts;
       $("teacherAssessmentSubject").innerHTML='<option value="">General assessment</option>'+dashboardSubjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join("");
       renderLessonPlanOptions();
+      $("teacherVideoClass").innerHTML=dashboardClasses.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("");
+      await loadTeacherVideos(p);
       await loadLessonPlans(p);
       renderHomeworkClassOptions();
       await loadTeacherHomework(p);
@@ -521,6 +525,31 @@ export function initTeacherManagement({ db, getProfile }) {
     $("teacherAssessmentRows").innerHTML='<div class="teacher-assessment-row"><label>Assessment name *</label><input class="teacher-assessment-name" required maxlength="120" placeholder="e.g. Term 1 Mathematics"><div class="school-form-grid"><div><label>Score *</label><input class="teacher-assessment-score" type="number" min="0" step="0.01" required></div><div><label>Out of *</label><input class="teacher-assessment-max" type="number" min="0.01" step="0.01" required></div></div><label>Assessment date *</label><input class="teacher-assessment-date" type="date" required></div>';
     $("teacherAssessmentRows").querySelector(".teacher-assessment-date").value=new Date().toISOString().slice(0,10);
     await loadDashboard(p);
+  }
+
+
+  let teacherVideos=[];
+  async function loadTeacherVideos(p=getProfile()){
+    const host=$("teacherVideoContent");if(!host||p?.role!=="teacher")return;
+    const {data,error}=await db.from("learning_videos").select("id,title,subject,class_id,file_name,created_at").eq("school_id",p.school_id).eq("teacher_id",p.id).order("created_at",{ascending:false});
+    if(error){host.innerHTML='<p class="empty">'+esc(error.message)+'</p>';return;}
+    teacherVideos=data||[];const names=Object.fromEntries(dashboardClasses.map(x=>[x.id,x.name]));
+    host.innerHTML=teacherVideos.length?'<table><thead><tr><th>Video</th><th>Subject</th><th>Class</th><th></th></tr></thead><tbody>'+teacherVideos.map(v=>'<tr><td>'+esc(v.title)+'</td><td>'+esc(v.subject)+'</td><td>'+esc(names[v.class_id]||"Class")+'</td><td><button type="button" class="btn btn-quiet" data-video-delete="'+v.id+'">Remove</button></td></tr>').join("")+'</tbody></table>':'<p class="empty">No videos uploaded yet.</p>';
+  }
+  async function uploadTeacherVideo(e){
+    e.preventDefault();const p=getProfile(),msg=$("teacherVideoMessage"),btn=$("teacherVideoBtn"),file=$("teacherVideoFile").files?.[0],classId=$("teacherVideoClass").value;
+    if(!file||file.type!=="video/mp4"||file.size>200*1024*1024){msg.textContent="Choose an MP4 video no larger than 200 MB.";return;}
+    if(!dashboardClasses.some(x=>x.id===classId)){msg.textContent="Choose one of your assigned classes.";return;}
+    btn.disabled=true;msg.textContent="Uploading video…";let path="";
+    try{path=p.school_id+"/"+p.id+"/"+crypto.randomUUID()+".mp4";
+      const {error:up}=await db.storage.from("teacher-videos").upload(path,file,{contentType:"video/mp4"});if(up)throw up;
+      const {error}=await db.from("learning_videos").insert({school_id:p.school_id,teacher_id:p.id,class_id:classId,title:$("teacherVideoTitle").value.trim(),subject:$("teacherVideoSubject").value.trim(),description:$("teacherVideoDescription").value.trim()||null,file_path:path,file_name:file.name,status:"published"});
+      if(error)throw error;msg.textContent="Video published to the selected class.";e.target.reset();await loadTeacherVideos(p);
+    }catch(err){if(path)await db.storage.from("teacher-videos").remove([path]);msg.textContent=err.message||"Video upload failed.";}finally{btn.disabled=false;}
+  }
+  async function deleteTeacherVideo(e){
+    const b=e.target.closest("[data-video-delete]");if(!b)return;const v=teacherVideos.find(x=>x.id===b.dataset.videoDelete);if(!v||!confirm("Remove this video lesson?"))return;
+    const {error}=await db.from("learning_videos").delete().eq("id",v.id);if(error){alert(error.message);return;}await loadTeacherVideos();
   }
 
   return { load };
