@@ -107,18 +107,11 @@ export function initParentDashboard({ db, getProfile }) {
         if(homeworkError)throw homeworkError;
         homeworkRows=homework||[];
       }
-      const homeworkTeacherIds=[...new Set(homeworkRows.map(x=>x.teacher_id).filter(Boolean))];
-      let homeworkTeacherMap={};
-      if(homeworkTeacherIds.length){
-        const {data:homeworkTeachers,error:teacherError}=await db.from("profiles").select("id,full_name").in("id",homeworkTeacherIds);
-        if(teacherError)throw teacherError;
-        homeworkTeacherMap=Object.fromEntries((homeworkTeachers||[]).map(x=>[x.id,x.full_name]));
-      }
       if(homeworkHost){
         homeworkHost.innerHTML=homeworkRows.length?learners.map(student=>{
           const rows=homeworkRows.filter(x=>x.class_id===student.class_id);
           return '<section class="homework-child"><h4>'+esc(student.full_name)+' · '+esc(classMap[student.class_id]||"Class")+'</h4>'+
-            (rows.length?rows.map(x=>'<article class="feed-item"><b>'+esc(x.title)+'</b><p><b>Subject:</b> '+esc(x.subject)+'</p><p>'+esc(x.instructions)+'</p><small>Due: '+esc(x.due_date)+' · Teacher: '+esc(homeworkTeacherMap[x.teacher_id]||"Teacher")+'</small></article>').join(""):'<p class="empty">No published homework for this class.</p>')+'</section>';
+            (rows.length?rows.map(x=>'<article class="feed-item"><b>'+esc(x.title)+'</b><p><b>Subject:</b> '+esc(x.subject)+'</p><p>'+esc(x.instructions)+'</p><small>Due: '+esc(x.due_date)+'+'</small></article>').join(""):'<p class="empty">No published homework for this class.</p>')+'</section>';
         }).join(""):'<p class="empty">No published homework has been assigned to your children yet.</p>';
       }
 
