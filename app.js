@@ -228,6 +228,8 @@ async function loadWorkspace() {
     parentDashboard ||= initParentDashboard({ db, getProfile: getWorkspaceProfile });
     showPanel("parent");
     await parentDashboard.load();
+    studentFees ||= initStudentFees({ db, getProfile: getWorkspaceProfile });
+    await studentFees.load();
   }
   if (profile.role === "student") { studentDashboard ||= initStudentDashboard({ db, getProfile: getWorkspaceProfile }); showPanel("student"); await studentDashboard.load(); }
   if (profile.role === "bursar") {
