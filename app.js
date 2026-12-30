@@ -47,7 +47,8 @@ $("notificationsRefreshBtn")?.addEventListener("click", loadNotifications);
 $("parentNotificationsRefreshBtn")?.addEventListener("click", loadNotifications);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
   showPanel(btn.dataset.panel);
-  if (btn.dataset.panel === "messages") { if (currentProfile?.role === "parent") await loadParentMessageTeachers(); await loadMessages(); }\n  if (btn.dataset.panel === "parent-accounts") {
+  if (btn.dataset.panel === "messages") { if (currentProfile?.role === "parent") await loadParentMessageTeachers(); await loadMessages(); }
+  if (btn.dataset.panel === "parent-accounts") {
     parentAccountManagement ||= initParentAccountManagement({ db, getProfile: getWorkspaceProfile });
     await parentAccountManagement.load();
   }
@@ -234,7 +235,7 @@ async function loadWorkspace() {
   $("statGrid")?.classList.toggle("hidden", isParent);
   await refreshDashboard();
   if (notificationPollTimer) clearInterval(notificationPollTimer);
-  notificationPollTimer = setInterval(() => { if (currentProfile) loadNotifications(); }, 20000);
+  notificationPollTimer = setInterval(() => { if (currentProfile) { loadNotifications(); loadMessages(); } }, 5000);
   $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");
   $("studentTab")?.classList.toggle("hidden", profile.role !== "student");
   $("bursarTab")?.classList.toggle("hidden", !(profile.role === "bursar" || profile.role === "school_admin"));
@@ -656,7 +657,10 @@ async function sendParentDirectMessage(event) {
   button.disabled = true;
   if (status) status.textContent = "Sending…";
   try {
-    const { error } = await db.from("direct_messages").insert({ sender_id: currentProfile.id, recipient_id: teacherId, subject, body });
+    const { data: teacher, error: teacherError } = await db.from("profiles").select("school_id").eq("id",teacherId).eq("role","teacher").maybeSingle();
+    if (teacherError) throw teacherError;
+    if (!teacher?.school_id) throw new Error("The selected teacher does not have a school assigned.");
+    const { error } = await db.from("direct_messages").insert({ school_id: teacher.school_id, sender_id: currentProfile.id, recipient_id: teacherId, subject, body });
     if (error) throw error;
     $("parentMessageSubject").value = "";
     $("parentMessageBody").value = "";
@@ -667,10 +671,35 @@ async function sendParentDirectMessage(event) {
   } finally { button.disabled = false; }
 }
 async function loadMessages() {
-  const {data,error}=await db.from("direct_messages").select("id,subject,body,created_at,sender_id,recipient_id").or(`sender_id.eq.${currentProfile.id},recipient_id.eq.${currentProfile.id}`).order("created_at",{ascending:false}).limit(10);
+  if (!currentProfile) return;
+  const {data,error}=await db.from("direct_messages").select("id,subject,body,created_at,sender_id,recipient_id,read_at").or(`sender_id.eq.${currentProfile.id},recipient_id.eq.${currentProfile.id}`).order("created_at",{ascending:false}).limit(30);
   if(error){$("messagesContent").innerHTML=empty(error.message);return;}
-  $("messagesContent").innerHTML=(data||[]).map(x=>`<article class="feed-item"><b>${esc(x.subject||"School message")}</b><p>${esc(x.body)}</p><small>${x.sender_id===currentProfile.id?"Sent":"Received"} · ${new Date(x.created_at).toLocaleString("en-KE")}</small></article>`).join("")||empty("No messages yet.");
+  const rows=data||[];
+  const unread=rows.filter(x=>x.recipient_id===currentProfile.id&&!x.read_at);
+  const tab=document.querySelector('.tab[data-panel="messages"]');
+  tab?.classList.toggle("has-unread-messages",unread.length>0);
+  if(tab) tab.setAttribute("aria-label",unread.length ? "Messages, "+unread.length+" unread" : "Messages");
+  $("messagesContent").innerHTML=rows.map(x=>{
+    const incoming=x.recipient_id===currentProfile.id;
+    const isUnread=incoming&&!x.read_at;
+    return `<article class="feed-item direct-message-item ${isUnread?"message-unread":""}">
+      <div class="notification-heading"><b>${esc(x.subject||"School message")}</b>${isUnread?'<span class="notification-new">UNREAD</span>':""}</div>
+      <p>${esc(x.body)}</p><small>${incoming?"Received":"Sent"} · ${new Date(x.created_at).toLocaleString("en-KE")}</small>
+      ${isUnread?'<button class="btn btn-primary direct-message-read-btn" type="button" data-message-read="'+esc(x.id)+'">Mark as read</button>':""}
+    </article>`;
+  }).join("")||empty("No messages yet.");
 }
+async function markDirectMessageRead(id,button) {
+  if(!id||!currentProfile) return;
+  if(button) button.disabled=true;
+  const {error}=await db.from("direct_messages").update({read_at:new Date().toISOString()}).eq("id",id).eq("recipient_id",currentProfile.id).is("read_at",null);
+  if(error){if(button)button.disabled=false;window.alert("Could not mark message as read: "+error.message);return;}
+  await loadMessages();
+}
+$("messagesContent")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-message-read]");
+  if(button) markDirectMessageRead(button.dataset.messageRead,button);
+});
 function table(headers,rows){if(!rows.length)return empty("No records found.");return `<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
