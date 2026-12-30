@@ -12,8 +12,11 @@ export function initStudentDashboard({db,getProfile}){
   grade3Ebooks.querySelectorAll("[data-grade3-ebook]").forEach(x=>{x.classList.toggle("btn-primary",x===b);x.classList.toggle("btn-quiet",x!==b);});
   const url=b.dataset.grade3Ebook,title=b.dataset.bookTitle||"Grade 3 e-book";
   $("grade3EbookHeading").textContent=title;
-  $("grade3EbookFrame").src=url;
-  $("grade3EbookOpenSource").href=url;
+  const source=$("grade3EbookOpenSource");
+  source.href=url;
+  source.textContent="Open official KEC book ↗";
+  source.target="_blank";
+  source.rel="noopener noreferrer";
  });
  const grade3Subjects=$("studentGrade3YouTube");
  grade3Subjects?.addEventListener("click",e=>{
