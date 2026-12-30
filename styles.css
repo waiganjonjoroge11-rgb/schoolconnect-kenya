@@ -186,3 +186,11 @@
 .cbc-provider-grid b,.cbc-provider-grid small{display:block}
 .cbc-provider-grid small{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.45}
 @media(max-width:600px){.cbc-learning-hub{padding:11px}.cbc-hub-controls{grid-template-columns:1fr}.cbc-hub-actions .btn{flex:1 1 100%;text-align:center;justify-content:center}.cbc-provider-grid{grid-template-columns:1fr 1fr}}
+
+
+.cbc-video-url-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin:12px 0;padding:12px;border:1px dashed var(--line);border-radius:10px;background:#fbfcfb}
+.cbc-video-url-row label{display:block;font-size:12px;font-weight:700;margin:0 0 6px}
+.cbc-video-url-row input{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font:inherit}
+.cbc-video-url-row small{display:block;margin-top:5px;font-size:11px}
+.cbc-video-url-row [data-cbc-video-status]{grid-column:1/-1;margin:0}
+@media(max-width:600px){.cbc-video-url-row{grid-template-columns:1fr}.cbc-video-url-row .btn{width:100%}}
