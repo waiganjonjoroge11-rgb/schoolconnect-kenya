@@ -15,7 +15,7 @@ export function initActivityTracking({ db, getProfile }) {
       actor_role: profile.role,
       action,
       target_type: String(targetType || "workspace").slice(0, 40),
-      target_label: String(targetLabel || "School workspace").replace(/\\s+/g, " ").trim().slice(0, 180),
+      target_label: String(targetLabel || "School workspace").replace(/\s+/g, " ").trim().slice(0, 180),
       metadata: safeMetadata
     });
     if (error) console.warn("School activity could not be recorded:", error.message);
@@ -44,19 +44,19 @@ export function initActivityTracking({ db, getProfile }) {
       || control.textContent
       || control.getAttribute("aria-label")
       || "";
-    const label = String(rawLabel).replace(/\\s+/g, " ").trim().slice(0, 180);
+    const label = String(rawLabel).replace(/\s+/g, " ").trim().slice(0, 180);
     if (!label) return;
 
     const lower = label.toLowerCase();
     const isVideoPicker = !!control.dataset.grade3Query || /watch|play|video/.test(lower);
     const isBookPicker = !!control.dataset.grade3Ebook;
-    const isExternalResource = control.tagName === "A" && /youtube|kec\\.ac\\.ke|kicd/i.test(control.href || "");
+    const isExternalResource = control.tagName === "A" && /youtube|kec\.ac\.ke|kicd/i.test(control.href || "");
     const action = isVideoPicker ? "opened"
       : isBookPicker || isExternalResource || /read|open|view|book|lesson|homework|assignment|subject|grade|resource/.test(lower) ? "opened"
       : /save|submit|publish|upload|record|mark/.test(lower) ? "submitted"
       : "interacted";
     const targetType = isVideoPicker ? "video"
-      : isBookPicker || /book|read|ebook|e-book|pdf/.test(lower) || (isExternalResource && /kec\\.ac\\.ke|kicd/i.test(control.href || "")) ? "ebook"
+      : isBookPicker || /book|read|ebook|e-book|pdf/.test(lower) || (isExternalResource && /kec\.ac\.ke|kicd/i.test(control.href || "")) ? "ebook"
       : /homework|assignment/.test(lower) ? "homework"
       : /lesson|subject|grade/.test(lower) ? "lesson"
       : "workspace";
