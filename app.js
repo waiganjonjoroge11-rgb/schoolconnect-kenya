@@ -7,6 +7,7 @@ import { initParentAccountManagement } from "./src/parent-account-management.js?
 import { initStudentDashboard } from "./src/student-dashboard.js?v=20261230-kec-embed-fix-v1";
 import { initBursarDashboard } from "./src/bursar-dashboard.js?v=20261229-bursar-kyc-v1";
 import { initCbcLearningHubs } from "./src/cbc-learning-hub.js?v=20261230-cbc-hub-v2";
+import { initActivityTracking } from "./src/activity-tracking.js?v=20261230-school-audit-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,7 @@ let parentAccountManagement = null;
 let studentDashboard = null;
 let bursarDashboard = null;
 let notificationPollTimer = null;
+let activityTracking = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -211,6 +213,8 @@ async function loadWorkspace() {
     const { data } = await db.from("schools").select("id,name,county,town,status").eq("id", profile.school_id).maybeSingle();
     currentSchool = data;
   }
+  activityTracking ||= initActivityTracking({ db, getProfile: getWorkspaceProfile });
+  activityTracking.recordPageView();
   $("loginView").classList.add("hidden");
   $("dashboardView").classList.remove("hidden");
   $("signOutBtn").classList.remove("hidden");
