@@ -640,15 +640,16 @@ export function initTeacherManagement({ db, getProfile }) {
     const host=$("teacherActivityContent"); if(!host)return;
     host.innerHTML='<p class="empty">Loading teacher activity…</p>';
     try {
-      const [tr,cr,vr,hr,lr,ar]=await Promise.all([
+      const [tr,cr,vr,hr,lr,ar,activityResult]=await Promise.all([
         db.from("profiles").select("id,full_name").eq("school_id",p.school_id).eq("role","teacher"),
         db.from("classes").select("id,name").eq("school_id",p.school_id),
         db.from("learning_videos").select("id,teacher_id,class_id,title,subject,file_name,file_path,status,created_at").eq("school_id",p.school_id).order("created_at",{ascending:false}).limit(200),
         db.from("homework").select("id,teacher_id,class_id,title,subject,due_date,status,created_at").eq("school_id",p.school_id).order("created_at",{ascending:false}).limit(200),
         db.from("teacher_lesson_plans").select("id,teacher_id,class_id,lesson_date,start_time,end_time,topic,notes,created_at").eq("school_id",p.school_id).order("created_at",{ascending:false}).limit(200),
-        db.from("assessment_results").select("id,student_id,assessment_name,score,max_score,assessment_date,created_at,entered_by").eq("school_id",p.school_id).order("assessment_date",{ascending:false}).limit(200)
+        db.from("assessment_results").select("id,student_id,assessment_name,score,max_score,assessment_date,created_at,entered_by").eq("school_id",p.school_id).order("assessment_date",{ascending:false}).limit(200),
+        db.from("school_activity_logs").select("id,actor_id,actor_role,action,target_type,target_label,occurred_at").eq("school_id",p.school_id).order("occurred_at",{ascending:false}).limit(250)
       ]);
-      for(const r of [tr,cr,vr,hr,lr,ar])if(r.error)throw r.error;
+      for(const r of [tr,cr,vr,hr,lr,ar,activityResult])if(r.error)throw r.error;
       const tm=Object.fromEntries((tr.data||[]).map(x=>[x.id,x.full_name]));
       const cm=Object.fromEntries((cr.data||[]).map(x=>[x.id,x.name]));
       const teachers=tr.data||[],videos=vr.data||[],homework=hr.data||[],lessons=lr.data||[],assessments=ar.data||[];
@@ -662,6 +663,16 @@ export function initTeacherManagement({ db, getProfile }) {
       const total=videos.length+homework.length+lessons.length+assessments.length;
       $("teacherActivityCount").textContent=total+" recorded items";
       host.innerHTML=[["Videos uploaded to students",vhtml.join("")],["Homework and assignments",hhtml],["Lesson plans",lhtml],["Assessment activity",ahtml]].map(([t,html])=>'<section class="teacher-activity-section"><h3>'+t+'</h3>'+(html?'<div class="teacher-activity-list">'+html+'</div>':'<p class="empty">No records yet.</p>')+'</section>').join("");
+      const people=Object.fromEntries((tr.data||[]).map(x=>[x.id,{name:x.full_name,role:"Teacher"}]));
+      const studentsResult=await db.from("profiles").select("id,full_name").eq("school_id",p.school_id).eq("role","student");
+      if(studentsResult.error)throw studentsResult.error;
+      for(const s of studentsResult.data||[])people[s.id]={name:s.full_name,role:"Student"};
+      const logs=activityResult.data||[];
+      const logHost=$("schoolActivityLogContent");
+      if(logHost)logHost.innerHTML=logs.length?'<table><thead><tr><th>Time</th><th>Person</th><th>Role</th><th>Activity</th><th>Item</th></tr></thead><tbody>'+logs.map(x=>{const person=people[x.actor_id]||{};return '<tr><td>'+esc(fmt(x.occurred_at))+'</td><td>'+esc(person.name||"School user")+'</td><td>'+esc(x.actor_role)+'</td><td>'+esc(x.action.replaceAll("_"," "))+'</td><td>'+esc(x.target_label)+'</td></tr>';}).join("")+'</tbody></table>':'<p class="empty">No student or teacher activity has been recorded yet. New activity will appear here as users open resources and interact with their dashboards.</p>';
+      const studentCount=logs.filter(x=>x.actor_role==="student").length,teacherCount=logs.filter(x=>x.actor_role==="teacher").length;
+      $("teacherActivityStats").innerHTML += '<div class="teacher-stat"><span>Student actions logged</span><strong>'+studentCount+'</strong></div><div class="teacher-stat"><span>Teacher actions logged</span><strong>'+teacherCount+'</strong></div>';
+      $("teacherActivityCount").textContent=(total+logs.length)+" content and activity records";
     } catch(e){host.innerHTML='<p class="empty">Could not load teacher activity: '+esc(e.message||"Please try again.")+'</p>';}
   }
 
