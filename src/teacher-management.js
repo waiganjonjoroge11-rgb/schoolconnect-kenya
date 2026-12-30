@@ -11,6 +11,8 @@ export function initTeacherManagement({ db, getProfile }) {
   $("assignmentStudent")?.addEventListener("change", renderAssignedTeacherChecklist);
   $("teacherRefreshBtn")?.addEventListener("click", load);
   $("teacherVideoForm")?.addEventListener("submit", uploadTeacherVideo);
+  $("teacherEbookLibrary")?.addEventListener("click", handleTeacherEbookAction);
+  $("teacherGrade3EbookSubjects")?.addEventListener("click", handleTeacherGrade3EbookAction);
   $("teacherVideoContent")?.addEventListener("click", deleteTeacherVideo);
   $("teacherAssignmentsContent")?.addEventListener("click", handleAssignmentAction);
   $("teacherDirectoryContent")?.addEventListener("click", handleTeacherApprovalAction);
@@ -300,6 +302,7 @@ export function initTeacherManagement({ db, getProfile }) {
   }
 
 
+  $("teacherEbookReaderClose")?.addEventListener("click", () => { $("teacherEbookReaderFrame").src = ""; $("teacherEbookReader").classList.add("hidden"); });
   $("teacherAttendanceForm")?.addEventListener("submit", saveAttendance);
   $("teacherAssessmentForm")?.addEventListener("submit", saveAssessment);
   $("teacherLessonPlanForm")?.addEventListener("submit", saveLessonPlan);
@@ -360,6 +363,7 @@ export function initTeacherManagement({ db, getProfile }) {
       renderLessonPlanOptions();
       $("teacherVideoClass").innerHTML=dashboardClasses.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("");
       await loadTeacherVideos(p);
+      await loadTeacherEbooks(p);
       await loadLessonPlans(p);
       renderHomeworkClassOptions();
       await loadTeacherHomework(p);
@@ -545,6 +549,42 @@ export function initTeacherManagement({ db, getProfile }) {
     teacherVideos=data||[];const names=Object.fromEntries(dashboardClasses.map(x=>[x.id,x.name]));
     host.innerHTML=teacherVideos.length?'<table><thead><tr><th>Video</th><th>Subject</th><th>Class</th><th></th></tr></thead><tbody>'+teacherVideos.map(v=>'<tr><td>'+esc(v.title)+'</td><td>'+esc(v.subject)+'</td><td>'+esc(names[v.class_id]||"Class")+'</td><td><button type="button" class="btn btn-quiet" data-video-delete="'+v.id+'">Remove</button></td></tr>').join("")+'</tbody></table>':'<p class="empty">No videos uploaded yet.</p>';
   }
+  let teacherEbooks=[];
+  async function loadTeacherEbooks(p=getProfile()){
+    const host=$("teacherEbookLibrary");
+    if(!host||p?.role!=="teacher")return;
+    host.innerHTML='<p class="empty">Loading all school e-books…</p>';
+    const {data,error}=await db.from("learning_resources").select("id,title,subject,description,file_path,file_name,class_id,created_at").eq("school_id",p.school_id).order("created_at",{ascending:false}).limit(500);
+    if(error){host.innerHTML='<p class="empty">Could not load the school e-book library: '+esc(error.message)+'</p>';return;}
+    teacherEbooks=data||[];
+    const classNames=Object.fromEntries(dashboardClasses.map(c=>[c.id,c.name]));
+    host.innerHTML=teacherEbooks.length?teacherEbooks.map(book=>'<article class="student-book"><div><b>'+esc(book.title)+'</b><small>'+esc(book.subject||"General")+' · '+esc(book.class_id?(classNames[book.class_id]||"Assigned class"):"All classes")+' · '+esc(book.file_name||"PDF book")+'</small>'+(book.description?'<p>'+esc(book.description)+'</p>':"")+'</div><button type="button" class="btn btn-primary" data-teacher-ebook-read="'+esc(book.id)+'">Read here</button></article>').join(""):'<p class="empty">No school PDF e-books have been uploaded yet. Ask school management to add books in the Digital Library.</p>';
+  }
+  async function handleTeacherEbookAction(e){
+    const b=e.target.closest("[data-teacher-ebook-read]");if(!b)return;
+    const book=teacherEbooks.find(x=>String(x.id)===b.dataset.teacherEbookRead);if(!book)return;
+    b.disabled=true;b.textContent="Opening…";
+    try{
+      if(!book.file_path)throw new Error("This e-book has no PDF file attached.");
+      const {data,error}=await db.storage.from("school-library").createSignedUrl(book.file_path,3600);
+      if(error)throw error;
+      if(!data?.signedUrl)throw new Error("Could not create a secure reading link. Refresh and try again.");
+      $("teacherEbookReaderTitle").textContent=book.title;
+      $("teacherEbookReaderFrame").src=data.signedUrl;
+      $("teacherEbookReader").classList.remove("hidden");
+      $("teacherEbookReader").scrollIntoView({behavior:"smooth",block:"start"});
+    }catch(err){window.alert(err.message||"Could not open this e-book.");}
+    finally{b.disabled=false;b.textContent="Read here";}
+  }
+  function handleTeacherGrade3EbookAction(e){
+    const b=e.target.closest("[data-teacher-grade3-ebook]");if(!b)return;
+    const url=b.dataset.teacherGrade3Ebook;
+    $("teacherGrade3EbookHeading").textContent=b.dataset.bookTitle||"Grade 3 e-book";
+    $("teacherGrade3EbookFrame").src=url;
+    $("teacherGrade3EbookSource").href=url;
+    $("teacherGrade3EbookSubjects").querySelectorAll("[data-teacher-grade3-ebook]").forEach(x=>{x.classList.toggle("btn-primary",x===b);x.classList.toggle("btn-quiet",x!==b);});
+  }
+
   async function uploadTeacherVideo(e){
     e.preventDefault();
     const p=getProfile(),msg=$("teacherVideoMessage"),btn=$("teacherVideoBtn"),file=$("teacherVideoFile").files?.[0],classId=$("teacherVideoClass").value;
