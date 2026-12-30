@@ -231,6 +231,30 @@
             <p id="teacherDashboardMessage" class="muted" role="status">Your classroom overview will appear here.</p>
             <div id="teacherDashboardStats" class="teacher-stats"></div>
             <h3 class="teacher-section-title">My assigned learners</h3><div id="teacherLearnerCards" class="teacher-learners"></div><h3 class="teacher-section-title">Complete list of linked students</h3><p class="muted form-help">All active students linked directly to your teacher account or through your assigned classes.</p><div id="teacherLearnerList" class="table-wrap"><p class="empty">Loading linked students…</p></div>
+            <section class="teacher-lesson-planner">
+              <p class="eyebrow">TEACHER READING LIBRARY</p><h3>All school e-books</h3>
+              <p class="muted form-help">Browse every PDF e-book uploaded by your school, including books for other classes. Open and read them here without leaving the teacher dashboard.</p>
+              <div id="teacherEbookLibrary" class="student-books"><p class="empty">Loading school e-books…</p></div>
+              <section id="teacherEbookReader" class="student-pdf-viewer hidden">
+                <div class="panel-heading"><h4 id="teacherEbookReaderTitle">E-book reader</h4><button id="teacherEbookReaderClose" class="btn btn-quiet" type="button">Close reader</button></div>
+                <div class="grade3-ebook-frame"><iframe id="teacherEbookReaderFrame" title="School e-book reader" loading="lazy"></iframe></div>
+              </section>
+            </section>
+            <section class="teacher-lesson-planner">
+              <p class="eyebrow">GRADE 3 CBC E-BOOKS</p><h3>Read Grade 3 subject books</h3>
+              <p class="muted form-help">Choose a subject to read the official Kenya Education Cloud book inside this dashboard. The publisher may restrict embedding for some titles.</p>
+              <div id="teacherGrade3EbookSubjects" class="grade3-video-subjects" role="group" aria-label="Grade 3 e-books for teachers">
+                <button type="button" class="btn btn-primary" data-teacher-grade3-ebook="https://lms.kec.ac.ke/mod/page/view.php?id=1567" data-book-title="English Grade 3 – Pupils Book">English</button>
+                <button type="button" class="btn btn-quiet" data-teacher-grade3-ebook="https://lms.kec.ac.ke/mod/page/view.php?id=1568" data-book-title="Kiswahili Gredi la 3 – Kitabu cha Mwanafunzi">Kiswahili</button>
+                <button type="button" class="btn btn-quiet" data-teacher-grade3-ebook="https://lms.kec.ac.ke/mod/page/view.php?id=621" data-book-title="Mathematical Activities – Pupils Book 3">Mathematical Activities</button>
+                <button type="button" class="btn btn-quiet" data-teacher-grade3-ebook="https://lms.kec.ac.ke/course/index.php?categoryid=320" data-book-title="Official KEC Grade 3 e-book catalogue">All Grade 3 e-books</button>
+              </div>
+              <div class="student-pdf-viewer"><h4 id="teacherGrade3EbookHeading">English Grade 3 – Pupils Book</h4>
+                <div class="grade3-ebook-frame"><iframe id="teacherGrade3EbookFrame" title="Grade 3 official e-book reader" src="https://lms.kec.ac.ke/mod/page/view.php?id=1567" loading="lazy" allow="fullscreen"></iframe></div>
+                <a id="teacherGrade3EbookSource" class="text-link" href="https://lms.kec.ac.ke/mod/page/view.php?id=1567" target="_blank" rel="noopener noreferrer">Official source</a>
+                <p class="muted form-help">If Kenya Education Cloud blocks the embedded reader, use the school PDF library above or the official source link.</p>
+              </div>
+            </section>
 
             <section class="teacher-lesson-planner">
               <p class="eyebrow">UPCOMING CLASS</p><h3>Plan your next lesson</h3>
