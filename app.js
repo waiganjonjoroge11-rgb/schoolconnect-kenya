@@ -341,16 +341,16 @@ async function loadSchools() {
   if (!host || currentProfile?.role !== "super_admin") return;
   host.innerHTML = '<p class="empty">Loading registered schools…</p>';
   const { data, error } = await db.from("schools")
-    .select("id,name,school_code,county,town,address,phone,email,status,created_at")
+    .select("id,name,school_code,county,town,address,phone,email,curriculum,status,created_at")
     .order("created_at", { ascending:false });
   if (error) { host.innerHTML = empty("Could not load schools: " + error.message); return; }
   if (!data?.length) { host.innerHTML = empty("No schools registered yet. Use the form above to register the first school."); return; }
-  host.innerHTML = '<table><thead><tr><th>School</th><th>Code</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+  host.innerHTML = '<table><thead><tr><th>School</th><th>Code</th><th>Location</th><th>Curriculum</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
     data.map(s => {
       const location = [s.town,s.county].filter(Boolean).map(esc).join(", ") || "—";
       const next = s.status === "pending" ? "approve" : s.status === "active" ? "suspend" : "reactivate";
       const label = next === "approve" ? "Approve" : next === "suspend" ? "Suspend" : "Activate";
-      return '<tr><td><b>' + esc(s.name) + '</b><br><small>' + esc(s.email || s.phone || "") + '</small></td><td>' + esc(s.school_code) + '</td><td>' + location + '</td><td><span class="status-pill status-' + esc(s.status) + '">' + esc(s.status) + '</span></td><td class="school-actions"><button class="btn btn-primary" type="button" data-school-action="enter" data-school-id="' + s.id + '">Open school</button><button class="btn btn-quiet" type="button" data-school-action="edit" data-school-id="' + s.id + '">Edit</button><button class="btn btn-quiet" type="button" data-school-action="' + next + '" data-school-id="' + s.id + '">' + label + '</button></td></tr>';
+      return '<tr><td><b>' + esc(s.name) + '</b><br><small>' + esc(s.email || s.phone || "") + '</small></td><td>' + esc(s.school_code) + '</td><td>' + location + '</td><td>' + esc(({CBC:"Kenya CBC","8-4-4":"Kenya 8-4-4",Cambridge:"Cambridge",British:"British",IB:"IB",American:"American",Other:"Other"})[s.curriculum] || s.curriculum || "Not set") + '</td><td><span class="status-pill status-' + esc(s.status) + '">' + esc(s.status) + '</span></td><td class="school-actions"><button class="btn btn-primary" type="button" data-school-action="enter" data-school-id="' + s.id + '">Open school</button><button class="btn btn-quiet" type="button" data-school-action="edit" data-school-id="' + s.id + '">Edit</button><button class="btn btn-quiet" type="button" data-school-action="' + next + '" data-school-id="' + s.id + '">' + label + '</button></td></tr>';
     }).join("") + '</tbody></table>';
   host.dataset.schools = JSON.stringify(data);
 }
@@ -366,7 +366,8 @@ async function saveSchool(event) {
     town: $("schoolTown").value.trim() || null,
     address: $("schoolAddress").value.trim() || null,
     phone: $("schoolPhone").value.trim() || null,
-    email: $("schoolEmail").value.trim().toLowerCase() || null
+    email: $("schoolEmail").value.trim().toLowerCase() || null,
+    curriculum: $("schoolCurriculum").value
   };
   const adminEmail = $("schoolAdminEmail")?.value.trim().toLowerCase();
   const adminPassword = $("schoolAdminPassword")?.value || "";
@@ -413,6 +414,7 @@ async function handleSchoolAction(event) {
     $("schoolAddress").value = school.address || "";
     $("schoolPhone").value = school.phone || "";
     $("schoolEmail").value = school.email || "";
+    $("schoolCurriculum").value = school.curriculum || "CBC";
     $("schoolAdminEmail").value = "";
     $("schoolAdminPassword").value = "";
     $("schoolAdminEmail").required = false;
