@@ -24,9 +24,9 @@ export function initStudentDashboard({db,getProfile}){
   grade3Subjects.querySelectorAll("[data-grade3-query]").forEach(x=>{x.classList.toggle("btn-primary",x===b);x.classList.toggle("btn-quiet",x!==b);});
   const query=b.dataset.grade3Query;
   $("grade3VideoHeading").textContent=query.replace("Kenya CBC ","").replace(" lesson","");
-  const url=new URL("https://www.youtube.com/embed");
-  url.searchParams.set("listType","search");url.searchParams.set("list",query);
-  $("grade3YouTubePlayer").src=url.toString();
+  // YouTube does not support arbitrary search queries as an embeddable playlist.
+  // Use KICD's official EduChannel uploads playlist so lessons play reliably in-page.
+  $("grade3YouTubePlayer").src="https://www.youtube-nocookie.com/embed/videoseries?list=UUByj0XrDmb0UDUui63EOnhA&rel=0";
  });
  async function load(){
   const p=getProfile(),manager=["school_admin","super_admin"].includes(p?.role)&&!!p.school_id;
