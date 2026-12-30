@@ -36,6 +36,7 @@ $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
 $("schoolNotificationForm")?.addEventListener("submit", sendSchoolNotification);
 $("parentDirectMessageForm")?.addEventListener("submit", sendParentDirectMessage);
+$("parentMessageRecipientType")?.addEventListener("change", loadParentMessageTeachers);
 $("messagesRefreshBtn")?.addEventListener("click", async () => { await loadMessages(); if (currentProfile?.role === "parent") await loadParentMessageTeachers(); });
 $("schoolNotificationAudience")?.addEventListener("change", () => {
   const audience = $("schoolNotificationAudience").value;
@@ -621,10 +622,11 @@ async function loadFees() {
 }
 async function loadParentMessageTeachers() {
   const form = $("parentDirectMessageForm");
-  const select = $("parentMessageTeacher");
+  const select = $("parentMessageRecipient");
+  const typeSelect = $("parentMessageRecipientType");
   if (!form || !select || currentProfile?.role !== "parent") return;
   form.classList.remove("hidden");
-  select.innerHTML = '<option value="">Loading teachers…</option>';
+  select.innerHTML = '<option value="">Loading recipients…</option>';
   try {
     const { data: links, error: linkError } = await db.from("student_guardians").select("student_id").eq("parent_id", currentProfile.id);
     if (linkError) throw linkError;
@@ -634,37 +636,41 @@ async function loadParentMessageTeachers() {
     if (studentError) throw studentError;
     const schoolIds = [...new Set((students || []).map(x => x.school_id).filter(Boolean))];
     if (!schoolIds.length) { select.innerHTML = '<option value="">No school found for linked children</option>'; return; }
-    const { data: teachers, error } = await db.from("profiles").select("id,full_name,email,school_id").eq("role", "teacher").eq("active", true).in("school_id", schoolIds).order("full_name");
+    const role = typeSelect?.value === "school" ? "school_admin" : "teacher";
+    const { data: recipients, error } = await db.from("profiles").select("id,full_name,email,school_id").eq("role", role).eq("active", true).in("school_id", schoolIds).order("full_name");
     if (error) throw error;
-    select.innerHTML = '<option value="">Select a teacher</option>' + (teachers || []).map(t => '<option value="' + esc(t.id) + '">' + esc(t.full_name || t.email || "Teacher") + '</option>').join("");
-    if (!(teachers || []).length) select.innerHTML = '<option value="">No active registered teachers in your child’s school</option>';
+    select.innerHTML = '<option value="">Choose ' + (role === "school_admin" ? "school management" : "a teacher") + '</option>' +
+      (recipients || []).map(x => '<option value="' + esc(x.id) + '">' + esc(x.full_name || x.email || (role === "school_admin" ? "School management" : "Teacher")) + '</option>').join("");
+    if (!(recipients || []).length) select.innerHTML = '<option value="">No active ' + (role === "school_admin" ? "school management accounts" : "teachers") + ' found for your child’s school</option>';
   } catch (error) {
-    select.innerHTML = '<option value="">Could not load teachers</option>';
-    $("parentMessageStatus").textContent = error.message || "Could not load teachers.";
+    select.innerHTML = '<option value="">Could not load recipients</option>';
+    $("parentMessageStatus").textContent = error.message || "Could not load recipients.";
   }
 }
 async function sendParentDirectMessage(event) {
   event.preventDefault();
-  const teacherId = $("parentMessageTeacher")?.value;
+  const recipientId = $("parentMessageRecipient")?.value;
+  const recipientType = $("parentMessageRecipientType")?.value;
   const subject = $("parentMessageSubject")?.value.trim();
   const body = $("parentMessageBody")?.value.trim();
   const status = $("parentMessageStatus");
   const button = $("parentMessageSendBtn");
-  if (!teacherId || !subject || !body || currentProfile?.role !== "parent") {
-    if (status) status.textContent = "Choose a teacher and enter a subject and message.";
+  if (!recipientId || !["school","teacher"].includes(recipientType) || !subject || !body || currentProfile?.role !== "parent") {
+    if (status) status.textContent = "Choose whether to contact school management or a teacher, select the recipient, and enter your message.";
     return;
   }
   button.disabled = true;
   if (status) status.textContent = "Sending…";
   try {
-    const { data: teacher, error: teacherError } = await db.from("profiles").select("school_id").eq("id",teacherId).eq("role","teacher").maybeSingle();
-    if (teacherError) throw teacherError;
-    if (!teacher?.school_id) throw new Error("The selected teacher does not have a school assigned.");
-    const { error } = await db.from("direct_messages").insert({ school_id: teacher.school_id, sender_id: currentProfile.id, recipient_id: teacherId, subject, body });
+    const expectedRole = recipientType === "school" ? "school_admin" : "teacher";
+    const { data: recipient, error: recipientError } = await db.from("profiles").select("school_id,role").eq("id",recipientId).eq("role",expectedRole).eq("active",true).maybeSingle();
+    if (recipientError) throw recipientError;
+    if (!recipient?.school_id) throw new Error("The selected recipient is not active or does not belong to your child’s school.");
+    const { error } = await db.from("direct_messages").insert({ school_id: recipient.school_id, sender_id: currentProfile.id, recipient_id: recipientId, subject, body });
     if (error) throw error;
     $("parentMessageSubject").value = "";
     $("parentMessageBody").value = "";
-    if (status) status.textContent = "Message sent successfully.";
+    if (status) status.textContent = "Your message was sent to " + (recipientType === "school" ? "school management." : "the selected teacher.");
     await loadMessages();
   } catch (error) {
     if (status) status.textContent = "Message could not be sent: " + (error.message || "Please try again.");
