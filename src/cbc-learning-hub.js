@@ -50,13 +50,14 @@ export function initCbcLearningHubs() {
       const frame = hub.querySelector("[data-cbc-video]");
       try {
         const url = new URL((input?.value || "").trim());
-        const host = url.hostname.replace(/^www\\./, "").toLowerCase();
+        const host = (url.hostname.startsWith("www.") ? url.hostname.slice(4) : url.hostname).toLowerCase();
         if (!["youtube.com", "m.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
           throw new Error("Paste a YouTube video or playlist link.");
         }
+        const segments = url.pathname.split("/").filter(Boolean);
         const videoId = host === "youtu.be"
-          ? url.pathname.split("/").filter(Boolean)[0]
-          : (url.searchParams.get("v") || url.pathname.match(/\\/(?:embed|shorts)\\/([^/?]+)/)?.[1] || "");
+          ? segments[0]
+          : (url.searchParams.get("v") || (["embed", "shorts"].includes(segments[0]) ? segments[1] : "") || "");
         const playlistId = url.searchParams.get("list");
         if (!videoId && !playlistId) throw new Error("That YouTube link does not contain a video or playlist.");
         frame.src = videoId
