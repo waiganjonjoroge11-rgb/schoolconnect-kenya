@@ -32,7 +32,9 @@ $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
 $("schoolNotificationForm")?.addEventListener("submit", sendSchoolNotification);
 $("schoolNotificationAudience")?.addEventListener("change", () => {
-  $("schoolNotificationParentWrap")?.classList.toggle("hidden", $("schoolNotificationAudience").value !== "individual_parent");
+  const audience = $("schoolNotificationAudience").value;
+  $("schoolNotificationParentWrap")?.classList.toggle("hidden", audience !== "individual_parent");
+  $("schoolNotificationTeacherWrap")?.classList.toggle("hidden", audience !== "individual_teacher");
 });
 $("notificationsContent")?.addEventListener("click", handleNotificationAction);
 $("notificationsRefreshBtn")?.addEventListener("click", loadNotifications);
@@ -446,8 +448,9 @@ async function sendSchoolNotification(event) {
   const audience = $("schoolNotificationAudience").value;
   if (!title || !body) { message.textContent = "Enter a title and message."; return; }
   const selectedParentId = $("schoolNotificationParent")?.value || "";
+  const selectedTeacherId = $("schoolNotificationTeacher")?.value || "";
   if (audience === "individual_parent" && !selectedParentId) { message.textContent = "Choose the parent who should receive this notification."; return; }
-  const roles = audience === "both" ? ["teacher","parent"] : audience === "individual_parent" ? ["parent"] : [audience];
+  if (audience === "individual_teacher" && !selectedTeacherId) { message.textContent = "Choose the teacher who should receive this notification."; return; }
   if (button) button.disabled = true;
   message.textContent = "Sending notifications…";
   try {
@@ -469,7 +472,13 @@ async function sendSchoolNotification(event) {
         recipientIds = recipientIds.filter(id => activeIds.has(id));
       } else recipientIds = [];
     }
-    if (audience === "teacher" || audience === "both") {
+    if (audience === "individual_teacher") {
+      const { data: teacher, error: teacherError } = await db.from("profiles")
+        .select("id").eq("id",selectedTeacherId).eq("school_id",p.school_id).eq("active",true).eq("role","teacher").maybeSingle();
+      if (teacherError) throw teacherError;
+      if (!teacher) throw new Error("The selected teacher is not active or is not registered with this school.");
+      recipientIds.push(teacher.id);
+    } else if (audience === "teacher" || audience === "both") {
       const { data: teachers, error: teacherError } = await db.from("profiles")
         .select("id").eq("school_id",p.school_id).eq("active",true).eq("role","teacher").neq("id",p.id).limit(1000);
       if (teacherError) throw teacherError;
@@ -479,7 +488,9 @@ async function sendSchoolNotification(event) {
     if (!recipientIds.length) {
       message.textContent = audience === "individual_parent"
         ? "The selected parent account is not active or is no longer linked to this school."
-        : "No active registered " + (audience === "both" ? "teachers or parents" : audience + "s") + " were found in this school.";
+        : audience === "individual_teacher"
+          ? "The selected teacher account is not active or is no longer linked to this school."
+          : "No active registered " + (audience === "both" ? "teachers or parents" : audience + "s") + " were found in this school.";
       return;
     }
     const rows = recipientIds.map(id => ({
@@ -489,7 +500,7 @@ async function sendSchoolNotification(event) {
     const { error } = await db.from("notifications").insert(rows);
     if (error) throw error;
     form.reset();
-    message.textContent = audience === "individual_parent" ? "Notification sent successfully to the selected parent." : "Successfully sent to " + rows.length + " " + (audience === "both" ? "teachers and parents" : audience + "s") + ".";
+    message.textContent = audience === "individual_parent" ? "Notification sent successfully to the selected parent." : audience === "individual_teacher" ? "Notification sent successfully to the selected teacher." : "Successfully sent to " + rows.length + " " + (audience === "both" ? "teachers and parents" : audience + "s") + ".";
     await loadNotifications();
   } catch (error) {
     console.error("School notification send failed:",error);
@@ -535,6 +546,26 @@ async function loadAnnouncements() {
   const p = getWorkspaceProfile();
   const composer = $("schoolNotificationForm");
   composer?.classList.toggle("hidden", !(p?.role === "school_admin" || (p?.role === "super_admin" && !!p.school_id)));
+  const teacherSelect = $("schoolNotificationTeacher");
+  if (teacherSelect && p?.school_id && (p.role === "school_admin" || p.role === "super_admin")) {
+    teacherSelect.innerHTML = '<option value="">Loading registered teachers…</option>';
+    const [{ data: teachers, error: teacherError }, { data: assignments, error: assignmentError }] = await Promise.all([
+      db.from("profiles").select("id,full_name,email").eq("school_id",p.school_id).eq("role","teacher").eq("active",true).order("full_name").limit(1000),
+      db.from("student_teacher_assignments").select("teacher_id,student_id").eq("school_id",p.school_id).limit(5000)
+    ]);
+    if (teacherError || assignmentError) {
+      teacherSelect.innerHTML = '<option value="">Could not load teachers: ' + esc((teacherError || assignmentError).message) + '</option>';
+    } else {
+      const linkedCounts = {};
+      (assignments || []).forEach(row => { linkedCounts[row.teacher_id] = (linkedCounts[row.teacher_id] || 0) + 1; });
+      const rows = teachers || [];
+      teacherSelect.innerHTML = '<option value="">Choose a registered teacher (' + rows.length + ')</option>' +
+        rows.map(teacher => '<option value="' + esc(teacher.id) + '">' + esc(teacher.full_name || teacher.email || "Teacher") +
+          ' · ' + (linkedCounts[teacher.id] || 0) + ' linked student(s)' +
+          (teacher.email ? ' · ' + esc(teacher.email) : '') + '</option>').join("") +
+        (rows.length ? '' : '<option value="" disabled>No active registered teachers found for this school</option>');
+    }
+  }
   const parentSelect = $("schoolNotificationParent");
   if (parentSelect && p?.school_id && (p.role === "school_admin" || p.role === "super_admin")) {
     parentSelect.innerHTML = '<option value="">Loading registered parents…</option>';
