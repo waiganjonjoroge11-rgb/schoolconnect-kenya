@@ -80,7 +80,15 @@ export function initStudentDashboard({db,getProfile}){
   if(error||!s?.active){host.innerHTML='<p class="empty">Student record unavailable. Contact your school.</p>';return;}
   $("studentWelcome").textContent=s.full_name;
   const {data:cl}=s.class_id?await db.from("classes").select("name").eq("id",s.class_id).maybeSingle():{data:null};$("studentClassLabel").textContent=cl?.name||"Class not assigned";
-  const grade3Book=$("studentFeaturedEbook");if(grade3Book)grade3Book.classList.remove("hidden");
+  
+  const {data:school,error:schoolError}=await db.from("schools").select("curriculum").eq("id",s.school_id).maybeSingle();
+  if(schoolError)throw schoolError;
+  const curriculum=school?.curriculum||"CBC";
+  const isCbc=curriculum==="CBC";
+  $("studentFeaturedEbook")?.classList.toggle("hidden",!isCbc);
+  document.querySelector('[data-cbc-hub="student-cbc"]')?.classList.toggle("hidden",!isCbc);
+  const curriculumNotice=document.getElementById("studentCurriculumNotice");
+  if(curriculumNotice)curriculumNotice.textContent="Your school curriculum: "+({"CBC":"Kenya CBC / CBE","8-4-4":"Kenya 8-4-4","Cambridge":"Cambridge International","British":"British Curriculum","IB":"International Baccalaureate (IB)","American":"American Curriculum","Other":"Other curriculum"}[curriculum]||curriculum)+". Only books and videos published by your school are shown in your learning library.";
   const [w,r,v]=await Promise.all([
    db.from("homework").select("id,title,subject,instructions,due_date,work_type").eq("school_id",s.school_id).eq("class_id",s.class_id).eq("status","published").order("due_date"),
    db.from("learning_resources").select("id,title,subject,description,file_path,file_name").eq("school_id",s.school_id).order("created_at",{ascending:false}),
