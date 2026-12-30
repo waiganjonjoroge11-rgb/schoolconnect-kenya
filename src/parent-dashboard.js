@@ -56,6 +56,7 @@ export function initParentDashboard({ db, getProfile }) {
       if (!studentIds.length) {
         if (summaryHost) summaryHost.innerHTML = '<div class="stat-card"><small>Linked children</small><strong>0</strong></div><div class="stat-card"><small>Assessments</small><strong>0</strong></div><div class="stat-card"><small>Total fee balance</small><strong>—</strong></div>';
         childrenHost.innerHTML = '<p class="empty">No children are linked to this parent account yet. Ask the school to register this email as a parent or guardian.</p>';
+        if (parentBooksHost) parentBooksHost.innerHTML = '<p class="empty">Link a child to your account to access their school e-books.</p>';
         resultsHost.innerHTML = '<p class="empty">Assessment results will appear here after the school links your child and the teacher records results.</p>';
         if (invoicesHost) invoicesHost.innerHTML = '<p class="empty">No child invoices are available until the school links a child to your account.</p>';
         return;
@@ -71,6 +72,7 @@ export function initParentDashboard({ db, getProfile }) {
       if (!learners.length) {
         if (summaryHost) summaryHost.innerHTML = '<div class="stat-card"><small>Linked children</small><strong>0</strong></div><div class="stat-card"><small>Assessments</small><strong>0</strong></div><div class="stat-card"><small>Total fee balance</small><strong>—</strong></div>';
         childrenHost.innerHTML = '<p class="empty">Your linked children do not currently have active student records.</p>';
+        if (parentBooksHost) parentBooksHost.innerHTML = '<p class="empty">No active linked children are available for school e-book access.</p>';
         resultsHost.innerHTML = '<p class="empty">No assessment results available.</p>';
         if (invoicesHost) invoicesHost.innerHTML = '<p class="empty">No active linked children to show invoices for.</p>';
         return;
