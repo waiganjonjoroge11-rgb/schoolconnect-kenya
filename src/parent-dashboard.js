@@ -3,6 +3,37 @@ export function initParentDashboard({ db, getProfile }) {
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
+  let parentCbcBooks = [];
+  const parentBooksHost = $("parentCbcBooksContent");
+  parentBooksHost?.addEventListener("click", async event => {
+    const read = event.target.closest("[data-parent-cbc-read]");
+    const download = event.target.closest("[data-parent-cbc-download]");
+    const book = parentCbcBooks.find(item => item.id === (read?.dataset.parentCbcRead || download?.dataset.parentCbcDownload));
+    if (!book) return;
+    try {
+      const { data, error } = await db.storage.from("school-library").createSignedUrl(book.file_path, 3600, { download: !!download });
+      if (error) throw error;
+      if (!data?.signedUrl) throw new Error("Could not create a secure book link. Please try again.");
+      if (read) {
+        $("parentCbcBookTitle").textContent = book.title;
+        $("parentCbcBookFrame").src = data.signedUrl;
+        $("parentCbcBookReader").classList.remove("hidden");
+        $("parentCbcBookReader").scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        const link = document.createElement("a");
+        link.href = data.signedUrl;
+        link.download = book.file_name || "school-book.pdf";
+        link.click();
+      }
+    } catch (error) {
+      window.alert(error.message || "Could not open this e-book.");
+    }
+  });
+  $("parentCbcBookClose")?.addEventListener("click", () => {
+    $("parentCbcBookFrame").src = "";
+    $("parentCbcBookReader").classList.add("hidden");
+  });
+
 
   async function load() {
     const profile = getProfile();
@@ -52,6 +83,22 @@ export function initParentDashboard({ db, getProfile }) {
         classMap = Object.fromEntries((classes || []).map(item => [item.id, item.name]));
       }
       const relationshipMap = Object.fromEntries((links || []).map(link => [link.student_id, link.relationship]));
+      if (parentBooksHost) {
+        parentBooksHost.innerHTML = '<p class="empty">Loading school e-books…</p>';
+        const schoolIds = [...new Set(learners.map(student => student.school_id).filter(Boolean))];
+        const childClassIds = new Set(learners.map(student => student.class_id).filter(Boolean));
+        const { data: schoolBooks, error: schoolBooksError } = schoolIds.length
+          ? await db.from("learning_resources").select("id,school_id,title,subject,description,file_path,file_name,class_id,created_at").in("school_id", schoolIds).order("created_at", { ascending: false }).limit(500)
+          : { data: [], error: null };
+        if (schoolBooksError) {
+          parentBooksHost.innerHTML = '<p class="empty">School e-books are unavailable right now: ' + esc(schoolBooksError.message) + '</p>';
+        } else {
+          parentCbcBooks = (schoolBooks || []).filter(book => !book.class_id || childClassIds.has(book.class_id));
+          parentBooksHost.innerHTML = parentCbcBooks.length
+            ? parentCbcBooks.map(book => '<article class="student-book"><div><b>' + esc(book.title) + '</b><small>' + esc(book.subject || "General") + ' · ' + esc(book.file_name || "PDF book") + '</small>' + (book.description ? '<p>' + esc(book.description) + '</p>' : '') + '</div><button type="button" class="btn btn-primary" data-parent-cbc-read="' + esc(book.id) + '">Read here</button> <button type="button" class="btn btn-quiet" data-parent-cbc-download="' + esc(book.id) + '">Download</button></article>').join("")
+            : '<p class="empty">No school PDF books have been shared with your children’s classes yet.</p>';
+        }
+      }
       const photoUrls = await Promise.all(learners.map(async student => {
         if (!student.photo_url) return "";
         const { data } = await db.storage.from("student-photos").createSignedUrl(student.photo_url, 3600);
