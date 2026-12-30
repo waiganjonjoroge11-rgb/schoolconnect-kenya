@@ -48,12 +48,15 @@ export function initActivityTracking({ db, getProfile }) {
     if (!label) return;
 
     const lower = label.toLowerCase();
-    const action = /watch|play|video/.test(lower) ? "played"
-      : /read|open|view|book|lesson|homework|assignment|subject|grade|resource/.test(lower) ? "opened"
+    const isVideoPicker = !!control.dataset.grade3Query || /watch|play|video/.test(lower);
+    const isBookPicker = !!control.dataset.grade3Ebook;
+    const isExternalResource = control.tagName === "A" && /youtube|kec\\.ac\\.ke|kicd/i.test(control.href || "");
+    const action = isVideoPicker ? "opened"
+      : isBookPicker || isExternalResource || /read|open|view|book|lesson|homework|assignment|subject|grade|resource/.test(lower) ? "opened"
       : /save|submit|publish|upload|record|mark/.test(lower) ? "submitted"
       : "interacted";
-    const targetType = /video|watch|play/.test(lower) ? "video"
-      : /book|read|ebook|e-book|pdf/.test(lower) ? "ebook"
+    const targetType = isVideoPicker ? "video"
+      : isBookPicker || /book|read|ebook|e-book|pdf/.test(lower) || (isExternalResource && /kec\\.ac\\.ke|kicd/i.test(control.href || "")) ? "ebook"
       : /homework|assignment/.test(lower) ? "homework"
       : /lesson|subject|grade/.test(lower) ? "lesson"
       : "workspace";
