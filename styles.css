@@ -194,3 +194,7 @@
 .cbc-video-url-row small{display:block;margin-top:5px;font-size:11px}
 .cbc-video-url-row [data-cbc-video-status]{grid-column:1/-1;margin:0}
 @media(max-width:600px){.cbc-video-url-row{grid-template-columns:1fr}.cbc-video-url-row .btn{width:100%}}
+
+/* Parent account removal action */
+.btn-danger{background:#b42318!important;border-color:#b42318!important;color:#fff!important}
+.btn-danger:hover{filter:brightness(.94)}
