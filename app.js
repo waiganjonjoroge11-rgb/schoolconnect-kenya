@@ -2,7 +2,7 @@
 import { authClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./src/supabase-auth.js?v=20261228-auth-isolation-v6";
 import { initStudentFees } from "./src/student-fees.js?v=20261229-parent-payment-panel-fix-v3";
 import { initTeacherManagement } from "./src/teacher-management.js?v=20261230-kec-embed-fix-v1";
-import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-parent-payment-panel-fix-v3";
+import { initParentDashboard } from "./src/parent-dashboard.js?v=20261230-parent-cbc-library-v1";
 import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
 import { initStudentDashboard } from "./src/student-dashboard.js?v=20261230-kec-embed-fix-v1";
 import { initBursarDashboard } from "./src/bursar-dashboard.js?v=20261229-bursar-kyc-v1";
