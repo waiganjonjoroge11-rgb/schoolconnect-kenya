@@ -210,7 +210,7 @@ async function loadWorkspace() {
   activeSchoolContext = null;
   updateSchoolContextUI();
   if (profile.school_id) {
-    const { data } = await db.from("schools").select("id,name,county,town,status").eq("id", profile.school_id).maybeSingle();
+    const { data } = await db.from("schools").select("id,name,county,town,status,curriculum").eq("id", profile.school_id).maybeSingle();
     currentSchool = data;
   }
   activityTracking ||= initActivityTracking({ db, getProfile: getWorkspaceProfile });
