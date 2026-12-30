@@ -35,6 +35,8 @@ $("backFromRecoveryBtn").addEventListener("click", () => showAuthView("loginView
 $("forgotPasswordBtn").addEventListener("click", sendPasswordReset);
 $("signOutBtn").addEventListener("click", signOut);
 $("schoolNotificationForm")?.addEventListener("submit", sendSchoolNotification);
+$("parentDirectMessageForm")?.addEventListener("submit", sendParentDirectMessage);
+$("messagesRefreshBtn")?.addEventListener("click", async () => { await loadMessages(); if (currentProfile?.role === "parent") await loadParentMessageTeachers(); });
 $("schoolNotificationAudience")?.addEventListener("change", () => {
   const audience = $("schoolNotificationAudience").value;
   $("schoolNotificationParentWrap")?.classList.toggle("hidden", audience !== "individual_parent");
@@ -45,7 +47,7 @@ $("notificationsRefreshBtn")?.addEventListener("click", loadNotifications);
 $("parentNotificationsRefreshBtn")?.addEventListener("click", loadNotifications);
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
   showPanel(btn.dataset.panel);
-  if (btn.dataset.panel === "parent-accounts") {
+  if (btn.dataset.panel === "messages") { if (currentProfile?.role === "parent") await loadParentMessageTeachers(); await loadMessages(); }\n  if (btn.dataset.panel === "parent-accounts") {
     parentAccountManagement ||= initParentAccountManagement({ db, getProfile: getWorkspaceProfile });
     await parentAccountManagement.load();
   }
@@ -616,10 +618,58 @@ async function loadFees() {
   if(error){$("feesContent").innerHTML=empty(error.message);return;}
   $("feesContent").innerHTML=table(["Invoice","Term","Year","Amount (KES)"],(data||[]).map(x=>[esc(x.invoice_number),esc(x.term),x.academic_year,Number(x.amount_due).toLocaleString("en-KE",{minimumFractionDigits:2})]));
 }
+async function loadParentMessageTeachers() {
+  const form = $("parentDirectMessageForm");
+  const select = $("parentMessageTeacher");
+  if (!form || !select || currentProfile?.role !== "parent") return;
+  form.classList.remove("hidden");
+  select.innerHTML = '<option value="">Loading teachers…</option>';
+  try {
+    const { data: links, error: linkError } = await db.from("student_guardians").select("student_id").eq("parent_id", currentProfile.id);
+    if (linkError) throw linkError;
+    const studentIds = [...new Set((links || []).map(x => x.student_id).filter(Boolean))];
+    if (!studentIds.length) { select.innerHTML = '<option value="">No linked children found</option>'; return; }
+    const { data: students, error: studentError } = await db.from("students").select("school_id").in("id", studentIds).eq("active", true);
+    if (studentError) throw studentError;
+    const schoolIds = [...new Set((students || []).map(x => x.school_id).filter(Boolean))];
+    if (!schoolIds.length) { select.innerHTML = '<option value="">No school found for linked children</option>'; return; }
+    const { data: teachers, error } = await db.from("profiles").select("id,full_name,email,school_id").eq("role", "teacher").eq("active", true).in("school_id", schoolIds).order("full_name");
+    if (error) throw error;
+    select.innerHTML = '<option value="">Select a teacher</option>' + (teachers || []).map(t => '<option value="' + esc(t.id) + '">' + esc(t.full_name || t.email || "Teacher") + '</option>').join("");
+    if (!(teachers || []).length) select.innerHTML = '<option value="">No active registered teachers in your child’s school</option>';
+  } catch (error) {
+    select.innerHTML = '<option value="">Could not load teachers</option>';
+    $("parentMessageStatus").textContent = error.message || "Could not load teachers.";
+  }
+}
+async function sendParentDirectMessage(event) {
+  event.preventDefault();
+  const teacherId = $("parentMessageTeacher")?.value;
+  const subject = $("parentMessageSubject")?.value.trim();
+  const body = $("parentMessageBody")?.value.trim();
+  const status = $("parentMessageStatus");
+  const button = $("parentMessageSendBtn");
+  if (!teacherId || !subject || !body || currentProfile?.role !== "parent") {
+    if (status) status.textContent = "Choose a teacher and enter a subject and message.";
+    return;
+  }
+  button.disabled = true;
+  if (status) status.textContent = "Sending…";
+  try {
+    const { error } = await db.from("direct_messages").insert({ sender_id: currentProfile.id, recipient_id: teacherId, subject, body });
+    if (error) throw error;
+    $("parentMessageSubject").value = "";
+    $("parentMessageBody").value = "";
+    if (status) status.textContent = "Message sent successfully.";
+    await loadMessages();
+  } catch (error) {
+    if (status) status.textContent = "Message could not be sent: " + (error.message || "Please try again.");
+  } finally { button.disabled = false; }
+}
 async function loadMessages() {
   const {data,error}=await db.from("direct_messages").select("id,subject,body,created_at,sender_id,recipient_id").or(`sender_id.eq.${currentProfile.id},recipient_id.eq.${currentProfile.id}`).order("created_at",{ascending:false}).limit(10);
   if(error){$("messagesContent").innerHTML=empty(error.message);return;}
-  $("messagesContent").innerHTML=(data||[]).map(x=>`<article class="feed-item"><b>${esc(x.subject||"School message")}</b><p>${esc(x.body)}</p><small>${new Date(x.created_at).toLocaleString("en-KE")}</small></article>`).join("")||empty("No messages yet.");
+  $("messagesContent").innerHTML=(data||[]).map(x=>`<article class="feed-item"><b>${esc(x.subject||"School message")}</b><p>${esc(x.body)}</p><small>${x.sender_id===currentProfile.id?"Sent":"Received"} · ${new Date(x.created_at).toLocaleString("en-KE")}</small></article>`).join("")||empty("No messages yet.");
 }
 function table(headers,rows){if(!rows.length)return empty("No records found.");return `<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
