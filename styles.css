@@ -198,3 +198,15 @@
 /* Parent account removal action */
 .btn-danger{background:#b42318!important;border-color:#b42318!important;color:#fff!important}
 .btn-danger:hover{filter:brightness(.94)}
+
+
+/* Unread direct messages keep flashing until the recipient marks them as read. */
+@keyframes schoolconnect-message-flash {
+  0%, 100% { background:#fff0f0; border-color:#d92d3a; box-shadow:0 0 0 2px #d92d3a22; }
+  50% { background:#eaf3ff; border-color:#2463d3; box-shadow:0 0 0 3px #2463d344; }
+}
+.message-unread { animation:schoolconnect-message-flash 1s ease-in-out infinite; border-width:2px; }
+.message-unread .notification-new { animation:schoolconnect-message-flash 1s ease-in-out infinite; }
+.tab.has-unread-messages { color:#b42332; font-weight:800; animation:schoolconnect-message-flash 1s ease-in-out infinite; border-radius:9px 9px 0 0; }
+.direct-message-read-btn { margin-top:12px; min-height:38px; }
+@media (prefers-reduced-motion:reduce) { .message-unread,.message-unread .notification-new,.tab.has-unread-messages { animation:none; border-color:#b42332; background:#fff0f0; } }
