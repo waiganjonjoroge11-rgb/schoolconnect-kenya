@@ -6,6 +6,15 @@ export function initStudentDashboard({db,getProfile}){
  $("studentLibraryForm")?.addEventListener("submit",uploadBook);
  $("studentLibraryContent")?.addEventListener("click",deleteBook);
  $("studentDashboardRefresh")?.addEventListener("click",loadStudent);
+ const grade3Ebooks=$("grade3EbookSubjects");
+ grade3Ebooks?.addEventListener("click",e=>{
+  const b=e.target.closest("[data-grade3-ebook]");if(!b)return;
+  grade3Ebooks.querySelectorAll("[data-grade3-ebook]").forEach(x=>{x.classList.toggle("btn-primary",x===b);x.classList.toggle("btn-quiet",x!==b);});
+  const url=b.dataset.grade3Ebook,title=b.dataset.bookTitle||"Grade 3 e-book";
+  $("grade3EbookHeading").textContent=title;
+  $("grade3EbookFrame").src=url;
+  $("grade3EbookOpenSource").href=url;
+ });
  const grade3Subjects=$("studentGrade3YouTube");
  grade3Subjects?.addEventListener("click",e=>{
   const b=e.target.closest("[data-grade3-query]");if(!b)return;
