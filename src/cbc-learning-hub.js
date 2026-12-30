@@ -42,5 +42,31 @@ export function initCbcLearningHubs() {
     hub.addEventListener("change", event => {
       if (event.target.matches("[data-cbc-grade], [data-cbc-subject]")) updateHub(hub);
     });
+    hub.addEventListener("click", event => {
+      const button = event.target.closest("[data-cbc-play-url]");
+      if (!button) return;
+      const input = hub.querySelector("[data-cbc-video-url]");
+      const status = hub.querySelector("[data-cbc-video-status]");
+      const frame = hub.querySelector("[data-cbc-video]");
+      try {
+        const url = new URL((input?.value || "").trim());
+        const host = url.hostname.replace(/^www\\./, "").toLowerCase();
+        if (!["youtube.com", "m.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) {
+          throw new Error("Paste a YouTube video or playlist link.");
+        }
+        const videoId = host === "youtu.be"
+          ? url.pathname.split("/").filter(Boolean)[0]
+          : (url.searchParams.get("v") || url.pathname.match(/\\/(?:embed|shorts)\\/([^/?]+)/)?.[1] || "");
+        const playlistId = url.searchParams.get("list");
+        if (!videoId && !playlistId) throw new Error("That YouTube link does not contain a video or playlist.");
+        frame.src = videoId
+          ? "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(videoId) + (playlistId ? "?list=" + encodeURIComponent(playlistId) : "?rel=0")
+          : "https://www.youtube-nocookie.com/embed/videoseries?list=" + encodeURIComponent(playlistId) + "&rel=0";
+        if (status) status.textContent = "Loading the selected YouTube lesson in this page.";
+        frame.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (error) {
+        if (status) status.textContent = error.message || "Enter a valid YouTube video or playlist link.";
+      }
+    });
   });
 }
