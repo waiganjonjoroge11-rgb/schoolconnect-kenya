@@ -164,3 +164,6 @@
 .bursar-status.rejected{background:#fce8e8;color:#9b2828}
 .bursar-empty-note{font-size:12px;color:var(--muted)}
 @media(max-width:760px){.bursar-section .panel-heading{align-items:flex-start;gap:10px;flex-direction:column}.bursar-actions{flex-wrap:wrap}}
+
+/* Embedded Grade 3 CBC YouTube lessons */
+.grade3-video-subjects{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0}.grade3-video-frame{position:relative;width:100%;aspect-ratio:16/9;background:#101815;border-radius:10px;overflow:hidden}.grade3-video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.student-pdf-viewer h4{margin:4px 0 12px;color:var(--green)}
