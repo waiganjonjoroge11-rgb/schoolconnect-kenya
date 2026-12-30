@@ -580,8 +580,11 @@ export function initTeacherManagement({ db, getProfile }) {
     const b=e.target.closest("[data-teacher-grade3-ebook]");if(!b)return;
     const url=b.dataset.teacherGrade3Ebook;
     $("teacherGrade3EbookHeading").textContent=b.dataset.bookTitle||"Grade 3 e-book";
-    $("teacherGrade3EbookFrame").src=url;
-    $("teacherGrade3EbookSource").href=url;
+    const source=$("teacherGrade3EbookSource");
+    source.href=url;
+    source.textContent="Open official KEC book ↗";
+    source.target="_blank";
+    source.rel="noopener noreferrer";
     $("teacherGrade3EbookSubjects").querySelectorAll("[data-teacher-grade3-ebook]").forEach(x=>{x.classList.toggle("btn-primary",x===b);x.classList.toggle("btn-quiet",x!==b);});
   }
 
