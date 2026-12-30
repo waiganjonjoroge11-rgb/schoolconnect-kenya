@@ -6,6 +6,16 @@ export function initStudentDashboard({db,getProfile}){
  $("studentLibraryForm")?.addEventListener("submit",uploadBook);
  $("studentLibraryContent")?.addEventListener("click",deleteBook);
  $("studentDashboardRefresh")?.addEventListener("click",loadStudent);
+ const grade3Subjects=$("studentGrade3YouTube");
+ grade3Subjects?.addEventListener("click",e=>{
+  const b=e.target.closest("[data-grade3-query]");if(!b)return;
+  grade3Subjects.querySelectorAll("[data-grade3-query]").forEach(x=>{x.classList.toggle("btn-primary",x===b);x.classList.toggle("btn-quiet",x!==b);});
+  const query=b.dataset.grade3Query;
+  $("grade3VideoHeading").textContent=query.replace("Kenya CBC ","").replace(" lesson","");
+  const url=new URL("https://www.youtube.com/embed");
+  url.searchParams.set("listType","search");url.searchParams.set("list",query);
+  $("grade3YouTubePlayer").src=url.toString();
+ });
  async function load(){
   const p=getProfile(),manager=["school_admin","super_admin"].includes(p?.role)&&!!p.school_id;
   $("studentAccountTools")?.classList.toggle("hidden",!manager);
