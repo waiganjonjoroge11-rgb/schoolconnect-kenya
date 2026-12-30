@@ -6,9 +6,11 @@ import { initParentDashboard } from "./src/parent-dashboard.js?v=20261229-parent
 import { initParentAccountManagement } from "./src/parent-account-management.js?v=20261228-parent-account-invitations-v1";
 import { initStudentDashboard } from "./src/student-dashboard.js?v=20261230-kec-embed-fix-v1";
 import { initBursarDashboard } from "./src/bursar-dashboard.js?v=20261229-bursar-kyc-v1";
+import { initCbcLearningHubs } from "./src/cbc-learning-hub.js?v=20261230-cbc-hub-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
+initCbcLearningHubs();
 
 let currentProfile = null;
 let currentSchool = null;
