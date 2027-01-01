@@ -210,3 +210,26 @@
 .tab.has-unread-messages { color:#b42332; font-weight:800; animation:schoolconnect-message-flash 1s ease-in-out infinite; border-radius:9px 9px 0 0; }
 .direct-message-read-btn { margin-top:12px; min-height:38px; }
 @media (prefers-reduced-motion:reduce) { .message-unread,.message-unread .notification-new,.tab.has-unread-messages { animation:none; border-color:#b42332; background:#fff0f0; } }
+
+/* School and teacher SOS emergency alerts */
+.emergency-panel{margin:18px 0;padding:16px;border:1px solid #f0b4b4;border-left:5px solid #b42318;border-radius:13px;background:#fffafa}
+.emergency-heading,.emergency-feed-heading,.emergency-card-top,.emergency-meta{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.emergency-heading h3,.emergency-feed-heading h4{margin:3px 0;color:#8e1b1b}
+.emergency-sos-mark{display:grid;place-items:center;width:54px;height:54px;flex:0 0 54px;border-radius:50%;background:#b42318;color:#fff;font-weight:900;letter-spacing:1px;box-shadow:0 0 0 6px #b4231818}
+.emergency-form{display:grid;gap:12px;margin:12px 0 18px}
+.emergency-form label{display:block;font-size:12px;font-weight:800;margin-bottom:6px}
+.emergency-form select,.emergency-form textarea{width:100%;padding:11px;border:1px solid #e2caca;border-radius:9px;font:inherit;background:#fff}
+.emergency-send{min-height:48px;font-weight:900;letter-spacing:.3px}
+.emergency-feed-heading{border-top:1px solid #f1dede;padding-top:14px;margin-top:12px}
+.emergency-feed{display:grid;gap:10px;margin-top:12px}
+.emergency-card{padding:13px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.emergency-card.status-open{border-left:4px solid #b42318}
+.emergency-card.status-acknowledged{border-left:4px solid #b7791f}
+.emergency-card.status-resolved{border-left:4px solid #16804a;opacity:.86}
+.emergency-card p{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.emergency-status{font-size:11px;text-transform:capitalize;font-weight:800;padding:4px 8px;border-radius:20px;background:#fff0f0;color:#a21d1d}
+.status-acknowledged .emergency-status{background:#fff4d8;color:#855b0b}
+.status-resolved .emergency-status{background:#e7f7ed;color:#17623c}
+.emergency-meta{font-size:11px;color:var(--muted);flex-wrap:wrap}
+.emergency-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:600px){.emergency-panel{padding:12px}.emergency-heading{align-items:flex-start}.emergency-meta{align-items:flex-start;flex-direction:column}}
