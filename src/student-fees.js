@@ -109,7 +109,7 @@ export function initStudentFees({db,getProfile}) {
   if(!Number.isInteger(year)||year<2020||year>2100){msg.textContent="Enter a valid academic year first.";return;}
   btn.disabled=true;msg.textContent="Checking existing grades…";
   try{
-   const names=Array.from({length:9},(_,i)=>"Grade "+(i+1));
+   const names=Array.from({length:12},(_,i)=>"Grade "+(i+1));
    const {data:existing,error:readError}=await db.from("classes").select("name").eq("school_id",p.school_id).eq("academic_year",year);
    if(readError)throw readError;
    const present=new Set((existing||[]).map(row=>String(row.name||"").trim().toLowerCase()));
@@ -119,8 +119,8 @@ export function initStudentFees({db,getProfile}) {
     if(error)throw error;
    }
    await loadClasses();
-   msg.textContent=missing.length?"Grade 1–9 added for "+year+". Existing grades were preserved.":"Grade 1–9 already exist for "+year+". No duplicates were created.";
-  }catch(err){msg.textContent=err?.message||"Could not add Grade 1–9.";}
+   msg.textContent=missing.length?"Grade 1–12 added for "+year+". Existing grades were preserved.":"Grade 1–12 already exist for "+year+". No duplicates were created.";
+  }catch(err){msg.textContent=err?.message||"Could not add Grade 1–12.";}
   finally{btn.disabled=false;}
  }
  async function loadStudents(){
