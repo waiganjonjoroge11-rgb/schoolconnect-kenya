@@ -138,7 +138,7 @@
           <div class="panel-heading school-list-heading"><div><p class="eyebrow">DIRECTORY</p><h2>Registered schools</h2></div><button id="refreshSchoolsBtn" class="btn btn-quiet" type="button">Refresh</button></div>
           <div id="schoolsContent" class="table-wrap"><p class="empty">Loading schools…</p></div>
         </section>
-        <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
+        <section id="panel-overview" class="panel"><div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>School updates</h2></div></div><div id="schoolEmergencyPanel" class="emergency-panel hidden"></div><div id="overviewFeed" class="feed"><p class="empty">Sign in to load your school updates.</p></div></section>
         <section id="panel-students" class="panel hidden">
           <div class="panel-heading"><div><p class="eyebrow">LEARNER RECORDS</p><h2>Student registration</h2></div><button id="studentRefreshBtn" class="btn btn-quiet" type="button">Refresh</button></div>
           <section id="classAdminTools" class="school-form hidden" aria-label="Class and grade management">
@@ -229,7 +229,7 @@
 
           <section id="teacherDashboard" class="teacher-dashboard hidden">
             <div class="panel-heading"><div><p class="eyebrow">TEACHER WORKSPACE</p><h2>Teachers Dashboard</h2></div></div>
-            <p id="teacherDashboardMessage" class="muted" role="status">Your classroom overview will appear here.</p>
+            <p id="teacherDashboardMessage" class="muted" role="status">Your classroom overview will appear here.</p><div id="teacherEmergencyPanel" class="emergency-panel hidden"></div>
             <div id="teacherDashboardStats" class="teacher-stats"></div>
             <h3 class="teacher-section-title">My assigned learners</h3><div id="teacherLearnerCards" class="teacher-learners"></div><h3 class="teacher-section-title">Complete list of linked students</h3><p class="muted form-help">All active students linked directly to your teacher account or through your assigned classes.</p><div id="teacherLearnerList" class="table-wrap"><p class="empty">Loading linked students…</p></div>
             <section class="teacher-lesson-planner">
