@@ -148,9 +148,9 @@
             <form id="classForm">
               <div class="school-form-grid">
                 <div><label for="className">Class / grade name *</label><input id="className" required maxlength="80" placeholder="e.g. Grade 4 or Form 1"></div>
-                <div><label for="classAcademicYear">Academic year *</label><input id="classAcademicYear" type="number" required min="2020" max="2100" value="2026"></div>
+                <div><label for="classAcademicYear">Academic year *</label><input id="classAcademicYear" type="number" required min="2020" max="2100" value="2027"></div>
               </div>
-              <div class="school-form-actions"><button id="saveClassBtn" class="btn btn-primary" type="submit">Register class</button><span id="classFormMessage" class="form-message" role="status"></span></div>
+              <div class="school-form-actions"><button id="saveClassBtn" class="btn btn-primary" type="submit">Register class</button><button id="addGrades1To9Btn" class="btn btn-outline" type="button">Add Grade 1–9</button><span id="classFormMessage" class="form-message" role="status"></span></div><p class="muted form-help">Use “Add Grade 1–9” to create the nine CBC grades for the selected academic year. Existing grades are kept and not duplicated.</p>
             </form>
             <div id="classesContent" class="table-wrap"><p class="empty">Your registered classes will appear here.</p></div>
           </section>
