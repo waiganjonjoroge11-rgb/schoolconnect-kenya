@@ -5,6 +5,7 @@ export function initStudentFees({db,getProfile}) {
  let students=[], invoices=[], parentInvoices=[], photoPreviewUrl=null, classes=[];
  $("studentForm")?.addEventListener("submit",saveStudent);
  $("classForm")?.addEventListener("submit",saveClass);
+ $("addGrades1To9Btn")?.addEventListener("click",addGrades1To9);
  $("studentPhoto")?.addEventListener("change",previewSelectedPhoto);
  $("studentCancelBtn")?.addEventListener("click",resetStudent);
  $("studentRefreshBtn")?.addEventListener("click",loadStudents);
@@ -100,6 +101,26 @@ export function initStudentFees({db,getProfile}) {
    msg.textContent="Class registered successfully.";
    await loadClasses();
   }catch(err){msg.textContent=err?.message||"Could not register class.";}
+  finally{btn.disabled=false;}
+ }
+ async function addGrades1To9(){
+  const p=getProfile(),btn=$("addGrades1To9Btn"),msg=$("classFormMessage"),year=Number($("classAcademicYear").value);
+  if(!p?.school_id||!(p.role==="school_admin"||(p.role==="super_admin"&&!!p.school_id))){msg.textContent="Only school management can add grades.";return;}
+  if(!Number.isInteger(year)||year<2020||year>2100){msg.textContent="Enter a valid academic year first.";return;}
+  btn.disabled=true;msg.textContent="Checking existing grades…";
+  try{
+   const names=Array.from({length:9},(_,i)=>"Grade "+(i+1));
+   const {data:existing,error:readError}=await db.from("classes").select("name").eq("school_id",p.school_id).eq("academic_year",year);
+   if(readError)throw readError;
+   const present=new Set((existing||[]).map(row=>String(row.name||"").trim().toLowerCase()));
+   const missing=names.filter(name=>!present.has(name.toLowerCase()));
+   if(missing.length){
+    const {error}=await db.from("classes").insert(missing.map(name=>({school_id:p.school_id,name,academic_year:year})));
+    if(error)throw error;
+   }
+   await loadClasses();
+   msg.textContent=missing.length?"Grade 1–9 added for "+year+". Existing grades were preserved.":"Grade 1–9 already exist for "+year+". No duplicates were created.";
+  }catch(err){msg.textContent=err?.message||"Could not add Grade 1–9.";}
   finally{btn.disabled=false;}
  }
  async function loadStudents(){
