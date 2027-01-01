@@ -8,6 +8,7 @@ import { initStudentDashboard } from "./src/student-dashboard.js?v=20261230-scho
 import { initBursarDashboard } from "./src/bursar-dashboard.js?v=20261229-bursar-kyc-v1";
 import { initCbcLearningHubs } from "./src/cbc-learning-hub.js?v=20261230-cbc-hub-v2";
 import { initActivityTracking } from "./src/activity-tracking.js?v=20261230-school-audit-v1";
+import { initEmergencyAlerts } from "./src/emergency-alerts.js?v=20270101-school-teacher-sos-v1";
 // Use one Supabase client for both Auth and database requests. No custom accessToken option.
 const db = authClient;
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,7 @@ let studentDashboard = null;
 let bursarDashboard = null;
 let notificationPollTimer = null;
 let activityTracking = null;
+let emergencyAlerts = null;
 
 $("year").textContent = new Date().getFullYear();
 $("loginForm").addEventListener("submit", signIn);
@@ -219,6 +221,8 @@ async function loadWorkspace() {
   }
   activityTracking ||= initActivityTracking({ db, getProfile: getWorkspaceProfile });
   activityTracking.recordPageView();
+  emergencyAlerts ||= initEmergencyAlerts({ db, getProfile: getWorkspaceProfile });
+  emergencyAlerts.load();
   $("loginView").classList.add("hidden");
   $("dashboardView").classList.remove("hidden");
   $("signOutBtn").classList.remove("hidden");
@@ -236,7 +240,7 @@ async function loadWorkspace() {
   $("statGrid")?.classList.toggle("hidden", isParent);
   await refreshDashboard();
   if (notificationPollTimer) clearInterval(notificationPollTimer);
-  notificationPollTimer = setInterval(() => { if (currentProfile) { loadNotifications(); loadMessages(); } }, 5000);
+  notificationPollTimer = setInterval(() => { if (currentProfile) { loadNotifications(); loadMessages(); emergencyAlerts?.load(); } }, 5000);
   $("parentTab")?.classList.toggle("hidden", profile.role !== "parent");
   $("studentTab")?.classList.toggle("hidden", profile.role !== "student");
   $("bursarTab")?.classList.toggle("hidden", !(profile.role === "bursar" || profile.role === "school_admin"));
