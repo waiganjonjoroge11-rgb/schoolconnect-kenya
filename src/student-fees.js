@@ -83,7 +83,10 @@ export function initStudentFees({db,getProfile}) {
   const {data,error}=await db.from("classes").select("id,name,academic_year").eq("school_id",p.school_id).order("name");
   if(error)throw error;
   classes=data||[];
-  $("studentClass").innerHTML='<option value="">Select class (optional)</option>'+classes.map(c=>'<option value="'+c.id+'">'+esc(c.name)+' · '+c.academic_year+'</option>').join("");
+  const gradeNames=Array.from({length:12},(_,i)=>"Grade "+(i+1));
+  const registeredGrades=new Set(classes.map(c=>String(c.name||"").trim().toLowerCase()));
+  const gradeOptions=gradeNames.filter(name=>!registeredGrades.has(name.toLowerCase())).map(name=>'<option value="__grade__'+name+'">'+name+'</option>').join("");
+  $("studentClass").innerHTML='<option value="">Select class (optional)</option>'+gradeOptions+classes.map(c=>'<option value="'+c.id+'">'+esc(c.name)+' · '+c.academic_year+'</option>').join("");
   const list=$("classesContent");
   if(list)list.innerHTML=classes.length?'<table><thead><tr><th>Class / grade</th><th>Academic year</th></tr></thead><tbody>'+classes.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+c.academic_year+'</td></tr>').join("")+'</tbody></table>':'<p class="empty">No classes registered yet. Add your first class above.</p>';
  }
@@ -163,7 +166,19 @@ export function initStudentFees({db,getProfile}) {
   if(!edit&&![$("parentEmail1").value,$("parentEmail2").value].some(x=>x.trim())){msg.textContent="Enter at least one parent or guardian email so the student can be linked.";return;}
   btn.disabled=true;msg.textContent="Saving student…";
   try{
-   const row={school_id:p.school_id,admission_no:admission,full_name:name,date_of_birth:$("studentDob").value||null,class_id:$("studentClass").value||null,active:$("studentActive").checked};
+   let selectedClass=$("studentClass").value||null;
+   if(selectedClass?.startsWith("__grade__")){
+    const gradeName=selectedClass.slice("__grade__".length),year=Number($("classAcademicYear")?.value)||new Date().getFullYear();
+    const {data:found,error:findError}=await db.from("classes").select("id").eq("school_id",p.school_id).eq("name",gradeName).eq("academic_year",year).maybeSingle();
+    if(findError)throw findError;
+    if(found?.id)selectedClass=found.id;
+    else{
+     const {data:created,error:createError}=await db.from("classes").insert({school_id:p.school_id,name:gradeName,academic_year:year}).select("id").single();
+     if(createError)throw createError;
+     selectedClass=created.id;
+    }
+   }
+   const row={school_id:p.school_id,admission_no:admission,full_name:name,date_of_birth:$("studentDob").value||null,class_id:selectedClass,active:$("studentActive").checked};
    let sid=edit;
    if(edit){const {error}=await db.from("students").update(row).eq("id",edit).eq("school_id",p.school_id);if(error)throw error;}
    else{const {data,error}=await db.from("students").insert(row).select("id").single();if(error)throw error;sid=data.id;}
