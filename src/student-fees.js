@@ -154,6 +154,12 @@ export function initStudentFees({db,getProfile}) {
   const admission=$("studentAdmission").value.trim(),name=$("studentName").value.trim(),file=$("studentPhoto").files?.[0];
   if(!admission||!name){msg.textContent="Admission number and student name are required.";return;}
   if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>30*1024*1024)){msg.textContent="Use a JPG, PNG or WEBP photo up to 30 MB.";return;}
+  // Admission numbers must be unique within each school. Check before writing
+  // so staff receive a clear correction instead of a raw database constraint error.
+  const duplicateQuery=db.from("students").select("id").eq("school_id",p.school_id).ilike("admission_no",admission).limit(1);
+  const {data:duplicateRows,error:duplicateError}=edit?await duplicateQuery.neq("id",edit):await duplicateQuery;
+  if(duplicateError){msg.textContent="Could not verify this admission number: "+duplicateError.message;return;}
+  if(duplicateRows?.length){msg.textContent="This admission number is already registered in your school. Check the existing student record or enter a different admission number."; $("studentAdmission").focus(); return;}
   if(!edit&&![$("parentEmail1").value,$("parentEmail2").value].some(x=>x.trim())){msg.textContent="Enter at least one parent or guardian email so the student can be linked.";return;}
   btn.disabled=true;msg.textContent="Saving student…";
   try{
@@ -172,7 +178,10 @@ export function initStudentFees({db,getProfile}) {
     for(const email of [...new Set(emails)])await inviteParent(p,sid,email,$("parentRelationship").value);}
    msg.textContent=edit?"Student details updated.":"Student registered. Parent invitations saved; matching parent accounts are linked automatically at sign-in.";
    resetStudent();await loadStudents();
-  }catch(err){msg.textContent=err?.message||"Could not save student.";}finally{btn.disabled=false;}
+  }catch(err){
+   const duplicate=err?.code==="23505"||String(err?.message||"").includes("students_school_id_admission_no_key");
+   msg.textContent=duplicate?"This admission number is already registered in your school. Check the existing student record or enter a different admission number.":(err?.message||"Could not save student.");
+  }finally{btn.disabled=false;}
  }
  async function inviteParent(p,sid,email,relationship){
   const {data:old,error}=await db.from("student_guardian_invites").select("id").eq("school_id",p.school_id).eq("student_id",sid).ilike("parent_email",email).maybeSingle();if(error)throw error;
