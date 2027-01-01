@@ -5,7 +5,7 @@ export function initStudentFees({db,getProfile}) {
  let students=[], invoices=[], parentInvoices=[], photoPreviewUrl=null, classes=[];
  $("studentForm")?.addEventListener("submit",saveStudent);
  $("classForm")?.addEventListener("submit",saveClass);
- $("addGrades1To9Btn")?.addEventListener("click",addGrades1To9);
+ $("addGrades1To12Btn")?.addEventListener("click",addGrades1To12);
  $("studentPhoto")?.addEventListener("change",previewSelectedPhoto);
  $("studentCancelBtn")?.addEventListener("click",resetStudent);
  $("studentRefreshBtn")?.addEventListener("click",loadStudents);
@@ -103,8 +103,8 @@ export function initStudentFees({db,getProfile}) {
   }catch(err){msg.textContent=err?.message||"Could not register class.";}
   finally{btn.disabled=false;}
  }
- async function addGrades1To9(){
-  const p=getProfile(),btn=$("addGrades1To9Btn"),msg=$("classFormMessage"),year=Number($("classAcademicYear").value);
+ async function addGrades1To12(){
+  const p=getProfile(),btn=$("addGrades1To12Btn"),msg=$("classFormMessage"),year=Number($("classAcademicYear").value);
   if(!p?.school_id||!(p.role==="school_admin"||(p.role==="super_admin"&&!!p.school_id))){msg.textContent="Only school management can add grades.";return;}
   if(!Number.isInteger(year)||year<2020||year>2100){msg.textContent="Enter a valid academic year first.";return;}
   btn.disabled=true;msg.textContent="Checking existing grades…";
