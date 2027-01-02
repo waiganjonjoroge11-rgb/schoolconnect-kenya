@@ -1,8 +1,26 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const cors={"Access-Control-Allow-Origin":"https://schoolconnect-kenya.web.app","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
-const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
+const allowedOrigins=new Set([
+ "https://schoolconnect-kenya.web.app",
+ "https://schoolconnect-kenya.firebaseapp.com",
+ "https://localhost",
+ "http://localhost",
+ "capacitor://localhost",
+ "http://localhost:5173",
+ "http://127.0.0.1:5173"
+]);
+const corsFor=(origin:string)=>({
+ "Access-Control-Allow-Origin":allowedOrigins.has(origin)?origin:"https://schoolconnect-kenya.web.app",
+ "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
+ "Access-Control-Allow-Methods":"POST, OPTIONS",
+ "Access-Control-Max-Age":"86400",
+ "Content-Type":"application/json",
+ "Vary":"Origin"
+});
 Deno.serve(async(req:Request)=>{
+ const origin=req.headers.get("Origin")||"";
+ const cors=corsFor(origin);
+ const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply(405,{error:"Method not allowed"});
  try{
