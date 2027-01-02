@@ -32,13 +32,9 @@ Deno.serve(async(req:Request)=>{
   let parentId=existingUser?.id||"";
   if(existingUser){
    if(!profile||profile.role!=="parent")return reply(409,{error:"This email already belongs to an account that is not registered as a parent."});
-   if(password){
-    const {error:updateAuthErr}=await admin.auth.admin.updateUserById(existingUser.id,{password,email_confirm:true,user_metadata:{...existingUser.user_metadata,full_name:name,role:"parent"}});
-    if(updateAuthErr)return reply(400,{error:"Could not update the parent login credentials: "+updateAuthErr.message});
-   }else{
-    const {error:updateMetaErr}=await admin.auth.admin.updateUserById(existingUser.id,{email_confirm:true,user_metadata:{...existingUser.user_metadata,full_name:name,role:"parent"}});
-    if(updateMetaErr)return reply(400,{error:"Could not update parent details: "+updateMetaErr.message});
-   }
+   // Existing parent credentials are never changed by this workflow.
+   const {error:updateMetaErr}=await admin.auth.admin.updateUserById(existingUser.id,{email_confirm:true,user_metadata:{...existingUser.user_metadata,full_name:name,role:"parent"}});
+   if(updateMetaErr)return reply(400,{error:"Could not update parent details: "+updateMetaErr.message});
   }else{
    if(password.length<8)return reply(400,{error:"A new parent account requires a password of at least 8 characters."});
    const {data:created,error:createErr}=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{full_name:name,role:"parent"}});
