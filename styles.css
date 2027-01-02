@@ -215,11 +215,11 @@
 .emergency-panel{margin:18px 0;padding:16px;border:1px solid #f0b4b4;border-left:5px solid #b42318;border-radius:13px;background:#fffafa}
 .emergency-heading,.emergency-feed-heading,.emergency-card-top,.emergency-meta{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .emergency-heading h3,.emergency-feed-heading h4{margin:3px 0;color:#8e1b1b}
-.emergency-sos-mark{display:grid;place-items:center;width:54px;height:54px;flex:0 0 54px;border-radius:50%;background:#b42318;color:#fff;font-weight:900;letter-spacing:1px;box-shadow:0 0 0 6px #b4231818}
+.emergency-sos-mark{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:50%;background:#b42318;color:#fff;font-size:12px;font-weight:900;letter-spacing:.5px;box-shadow:0 0 0 3px #b4231818}
 .emergency-form{display:grid;gap:12px;margin:12px 0 18px}
 .emergency-form label{display:block;font-size:12px;font-weight:800;margin-bottom:6px}
 .emergency-form select,.emergency-form textarea{width:100%;padding:11px;border:1px solid #e2caca;border-radius:9px;font:inherit;background:#fff}
-.emergency-send{min-height:48px;font-weight:900;letter-spacing:.3px}
+.emergency-send{justify-self:start;min-height:36px;padding:8px 13px;font-size:12px;font-weight:800;letter-spacing:.2px;border-radius:8px}
 .emergency-feed-heading{border-top:1px solid #f1dede;padding-top:14px;margin-top:12px}
 .emergency-feed{display:grid;gap:10px;margin-top:12px}
 .emergency-card{padding:13px;border:1px solid var(--line);border-radius:10px;background:#fff}
