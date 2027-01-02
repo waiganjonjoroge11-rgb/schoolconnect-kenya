@@ -123,7 +123,9 @@ export function initEmergencyAlerts({ db, getProfile }) {
       const admin = ["school_admin","super_admin"].includes(profile.role);
       if (!feed) return;
       feed.dataset.loaded = "true";
-      feed.innerHTML = alerts.length ? alerts.map(alert => {
+      // Teachers only see alerts that still need acknowledgement. Once management acknowledges an alert, remove it from the teacher dashboard; administrators retain the full status history.
+      const visibleAlerts = admin ? alerts : alerts.filter(alert => (alert.status || "open") === "open");
+      feed.innerHTML = visibleAlerts.length ? visibleAlerts.map(alert => {
         const sender = people[alert.created_by] || {};
         const label = types.find(x => x[0] === alert.alert_type)?.[1] || alert.alert_type;
         const status = alert.status || "open";
@@ -131,7 +133,7 @@ export function initEmergencyAlerts({ db, getProfile }) {
           ? '<div class="emergency-actions">'+(status === "open" ? '<button class="btn btn-quiet" data-emergency-status="acknowledged" data-id="'+esc(alert.id)+'" type="button">Acknowledge</button>' : '')+'<button class="btn btn-danger" data-emergency-status="resolved" data-id="'+esc(alert.id)+'" type="button">Mark resolved</button></div>'
           : '';
         return '<article class="emergency-card status-'+esc(status)+'"><div class="emergency-card-top"><strong>'+esc(label)+'</strong><span class="emergency-status">'+esc(status.replaceAll("_"," "))+'</span></div><p>'+esc(alert.message)+'</p><div class="emergency-meta"><span>'+esc(sender.full_name || "School user")+' · '+esc(sender.role || "member")+'</span><time>'+esc(new Date(alert.created_at).toLocaleString())+'</time></div>'+actions+'</article>';
-      }).join("") : '<p class="empty">No emergency alerts have been reported by your school.</p>';
+      }).join("") : '<p class="empty">No active emergency alerts. Acknowledged alerts are cleared from this teacher view.</p>';
     } catch (error) {
       if (feed) feed.innerHTML = '<p class="empty">Could not load emergency alerts: '+esc(error?.message || "Please refresh.")+'</p>';
     } finally { loading = false; }
