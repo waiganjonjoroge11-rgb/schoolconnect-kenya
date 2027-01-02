@@ -1,0 +1,9 @@
+{
+  "appId": "ke.co.schoolconnect.kenya",
+  "appName": "SchoolConnect Kenya",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
