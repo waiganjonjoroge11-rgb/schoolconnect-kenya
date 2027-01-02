@@ -61,17 +61,18 @@ export function initParentAccountManagement({ db, getProfile }) {
     $("parentAccountEmail").readOnly=true;
     $("parentAccountPassword").required=false;
     $("parentAccountPassword").value="";
-    $("parentAccountPassword").placeholder="Leave blank to keep current password";
+    $("parentAccountPassword").placeholder="Password is kept unchanged while editing";
+    $("parentAccountPassword").disabled=true;
     $("parentAccountRelationship").value=btn.dataset.relationship||"Parent";
     renderStudentChoices((btn.dataset.students||"").split(",").filter(Boolean));
     $("sendParentInvitationBtn").textContent="Save parent changes";
     $("parentAccountCancelEditBtn")?.classList.remove("hidden");
-    $("parentAccountMessage").textContent="Editing "+editingEmail+". Select the children to link; leave password blank to keep it.";
+    $("parentAccountMessage").textContent="Editing "+editingEmail+". Select the children to link. The existing password cannot be changed here.";
     $("parentAccountForm").scrollIntoView({behavior:"smooth",block:"start"});
   }
   function resetEdit(){
     editingEmail="";$("parentAccountForm").reset();$("parentAccountEmail").readOnly=false;
-    $("parentAccountPassword").required=true;$("parentAccountPassword").placeholder="At least 8 characters";
+    $("parentAccountPassword").required=true;$("parentAccountPassword").disabled=false;$("parentAccountPassword").placeholder="At least 8 characters";
     $("sendParentInvitationBtn").textContent="Create parent account";
     $("parentAccountCancelEditBtn")?.classList.add("hidden");
     $("parentAccountMessage").textContent="";renderStudentChoices([]);
@@ -79,10 +80,10 @@ export function initParentAccountManagement({ db, getProfile }) {
   async function saveParent(e){
     e.preventDefault();const p=getProfile(),btn=$("sendParentInvitationBtn"),msg=$("parentAccountMessage");
     if(!p?.school_id||!["school_admin","super_admin"].includes(p.role)){msg.textContent="Only school management can manage parent accounts.";return;}
-    const full_name=$("parentAccountName").value.trim(),email=$("parentAccountEmail").value.trim().toLowerCase(),password=$("parentAccountPassword").value,relationship=$("parentAccountRelationship").value;
+    const full_name=$("parentAccountName").value.trim(),email=$("parentAccountEmail").value.trim().toLowerCase(),password=editingEmail?"":$("parentAccountPassword").value,relationship=$("parentAccountRelationship").value;
     const student_ids=[...document.querySelectorAll('input[name="parentAccountStudent"]:checked')].map(x=>x.value);
     if(!full_name||!/^\S+@\S+\.\S+$/.test(email)){msg.textContent="Enter the parent’s full name and a valid email address.";return;}
-    if((!editingEmail||password)&&password.length<8){msg.textContent="Set a parent password with at least 8 characters.";return;}
+    if(!editingEmail&&password.length<8){msg.textContent="Set a parent password with at least 8 characters.";return;}
     if(!student_ids.length){msg.textContent="Select at least one existing child to link to this parent.";return;}
     btn.disabled=true;msg.textContent=editingEmail?"Saving parent details and student links…":"Creating parent login and linking children…";
     try{
